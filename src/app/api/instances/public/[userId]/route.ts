@@ -5,7 +5,8 @@ import User from "@/app/models/user";
 import { getToken } from "next-auth/jwt";
 import { canReach, kindOf } from "@/app/libs/players";
 
-export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     await connect();
 

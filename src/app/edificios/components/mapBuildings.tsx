@@ -1,3 +1,4 @@
+import { useRouter } from 'next/navigation';
 import type { ResourceAmounts } from '@/lib/resources';
 import { Dispatch, SetStateAction, useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
@@ -111,9 +112,12 @@ export default function MapBuildings({
   units,
   setUnits,
 }: MapBuildingsProps) {
+const router = useRouter();
 // Lo producido se guarda cada 2 minutos: se envía con cada acción para que el servidor use lo actual
 const resourcesRef = useRef(resources);
-resourcesRef.current = resources;
+useEffect(() => {
+  resourcesRef.current = resources;
+}, [resources]);
 const currentResources = () => Object.entries(resourcesRef.current).map(([resource, amount]) => ({ resource, amount }));
 
 // Estados del componente
@@ -911,12 +915,12 @@ const handleClick = useCallback(
         } else if (type === 'barracks') {
           barracksMenu(id);
         } else if (type === 'mercado') {
-          window.location.href = '/mercado';
+          router.push('/mercado');
         }
       }
     }
   },
-  [draggingBuilding, ayuntamientoMenu, generadorData, barracksMenu]
+  [draggingBuilding, ayuntamientoMenu, generadorData, barracksMenu, router]
 );
 
 // zoom con la rueda del mouse

@@ -23,7 +23,7 @@ async function call(path: string, method: string, userId: string | null, { param
     method,
     ...(form ? { body: form } : body !== undefined && { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
   });
-  const response = await route[method](request, { params });
+  const response = await route[method](request, { params: Promise.resolve(params) });
   return { status: response.status, body: await response.json() };
 }
 
