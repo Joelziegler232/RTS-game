@@ -116,7 +116,7 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
       <div className="flex justify-center items-center w-full max-w-md">
         <form onSubmit={handleSubmit} className="app-auth-card app-slide-up flex w-full flex-col items-center justify-center gap-1">
           <div className="w-full mb-4">
-            <label htmlFor="fullname" className="mb-1 block text-sm font-semibold text-teal-900">Nombre completo</label>
+            <label htmlFor="fullname" className="mb-1 block text-sm font-semibold">Nombre completo</label>
             <input
               type="text"
               id="fullname"
@@ -132,7 +132,7 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
             </p>
           </div>
           <div className="w-full mb-4">
-            <label htmlFor="email" className="mb-1 block text-sm font-semibold text-teal-900">Email</label>
+            <label htmlFor="email" className="mb-1 block text-sm font-semibold">Email</label>
             <input
               type="email"
               id="email"
@@ -145,7 +145,7 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
             />
           </div>
           <div className="w-full mb-4 relative">
-            <label htmlFor="password" className="mb-1 block text-sm font-semibold text-teal-900">Contrasena</label>
+            <label htmlFor="password" className="mb-1 block text-sm font-semibold">Contraseña</label>
             <input
               type={showPassword ? "text" : "password"}
               id="password"
@@ -159,7 +159,7 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
             <button
               type="button"
               onClick={togglePasswordVisibility}
-              className="absolute right-2 top-10 rounded-md px-1 text-teal-900 hover:text-amber-700 focus:outline-none"
+              className="absolute right-2 top-10 rounded-md px-1 text-ink hover:text-heraldic"
               aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             >
               <svg
@@ -188,7 +188,7 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
             </button>
           </div>
           <div className="w-full mb-4">
-            <label htmlFor="profilePicture" className="mb-1 block text-sm font-semibold text-teal-900">Foto de perfil (opcional)</label>
+            <label htmlFor="profilePicture" className="mb-1 block text-sm font-semibold">Foto de perfil (opcional)</label>
             <input
               type="file"
               id="profilePicture"
@@ -201,13 +201,13 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
             type="submit"
             className="app-btn-primary"
           >
-            Registrarte
+            Registrate
           </button>
           {success && <p className="app-success w-full">{success}</p>}
           {error && <p className="app-error w-full">{error}</p>}
         </form>
       </div>
-      <p className="mt-4 text-center text-lg text-teal-950 md:text-xl">
+      <p className="mt-4 text-center text-lg text-parchment md:text-xl">
         ¿Ya tienes una cuenta?{" "}
         <a href="/login" onClick={handleLoginClick} className="app-link-inline">
           Iniciar sesión
