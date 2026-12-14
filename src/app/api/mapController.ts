@@ -1,8 +1,5 @@
 
-import { MapModel } from "../models/map";
 import * as perlin from "perlin-noise";
-
-const GRID_SIZE = 100;
 
 export function mapNoiseToResource(noiseValue: number): string {
   if (noiseValue < 0.1) return "water";
@@ -85,16 +82,3 @@ export function generateMap(gridSize: number): string[][] {
 
   return map;
 }
-
-// Crea y guarda un nuevo mapa en la base de datos
-export const createMap = async () => {
-  const grid = generateMap(GRID_SIZE);
-  const newMap = new MapModel({ grid });
-  await newMap.save();
-  return newMap;
-};
-
-// Obtiene todos los mapas guardados 
-export const getMaps = async () => {
-  return await MapModel.find().sort({ createdAt: -1 });
-};

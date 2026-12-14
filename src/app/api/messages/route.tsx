@@ -31,9 +31,8 @@ export const GET = async (req: NextRequest) => {
       ],
     };
 
-    const messages = await Message.find(query)
-      .sort({ createdAt: 1 })
-      .limit(100);
+    // Los últimos 100, del más viejo al más nuevo
+    const messages = (await Message.find(query).sort({ createdAt: -1 }).limit(100)).reverse();
 
     const populatedMessages = await Promise.all(
       messages.map(async (msg) => {
@@ -102,6 +101,9 @@ export const POST = async (req: NextRequest) => {
           { error: 'No encontramos a ese jugador.' },
           { status: 404 }
         );
+      }
+      if (recipient._id.equals(sender._id)) {
+        return NextResponse.json({ error: 'No podés mandarte mensajes a vos mismo.' }, { status: 400 });
       }
       toUserId = recipient._id;
 

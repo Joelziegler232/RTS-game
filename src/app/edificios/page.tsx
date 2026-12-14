@@ -139,28 +139,8 @@ const totalPopulation = playerVillagers +
         if (!instanceResponse.ok) {
           if (instanceResponse.status === 404) {
 
-            const newInstance = {
-              userId: session.user.id,
-              buildings: [],
-              resources: [
-                { resource: 'gold', amount: 500 },
-                { resource: 'money', amount: 5000 },
-                { resource: 'food', amount: 200 },
-                { resource: 'lumber', amount: 200 },
-                { resource: 'stone', amount: 50 },
-              ],
-              population: { villagers: 0, maxPopulation: 0 },
-              map: { grid: Array(100).fill(null).map(() => Array(100).fill('plains')) },
-              location: { x: 0, y: 0 },
-              units: [],
-              aumentadores: [],
-              level: 1,
-            };
-
             const createResponse = await fetch(`/api/user_instance/${session.user.id}`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(newInstance),
             });
 
             if (!createResponse.ok) throw new Error('Error al crear instancia');

@@ -7,7 +7,7 @@ import { structuresForBackend } from '@/app/edificios/utils/StructuresData';
 import { v4 as uuidv4 } from 'uuid';
 import { getToken } from 'next-auth/jwt';
 import { spendResources } from '@/app/libs/resources';
-import { isAmount, isResource } from '@/app/libs/players';
+import { isAmount, isResource, kindOf } from '@/app/libs/players';
 import { RESOURCE_LABELS, type ResourceKey } from '@/lib/resources';
 
 const namesOf = (keys: string[]) => keys.map((key) => RESOURCE_LABELS[key as ResourceKey].toLowerCase()).join(', ');
@@ -58,7 +58,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ user
       return NextResponse.json({ error: 'No autenticado o sin permiso' }, { status: 403 });
     }
     
-    const body = await request.json();
+    const user = await User.findById(params.userId);
+    if (!user || kindOf(user) !== 'player') {
+      return NextResponse.json({ error: 'No podés crear una aldea con esta cuenta' }, { status: 403 });
+    }
 
     // Evitar crear dos veces
     const exists = await UserInstance.findOne({ userId: params.userId });
@@ -69,14 +72,14 @@ export async function POST(request: NextRequest, props: { params: Promise<{ user
     const newInstance = new UserInstance({
       userId: params.userId,
       buildings: [],
-      resources: body.resources || [
+      resources: [
         { resource: 'gold', amount: 500 },
         { resource: 'money', amount: 5000 },
         { resource: 'food', amount: 200 },
         { resource: 'lumber', amount: 200 },
         { resource: 'stone', amount: 50 },
       ],
-      population: body.population || { villagers: 0, maxPopulation: 0 },
+      population: { villagers: 0, maxPopulation: 0 },
       // 
       map: { 
       grid: generateMap(100), 

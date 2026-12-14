@@ -115,6 +115,23 @@ describe('construir', () => {
     }
     expect(await stockOf(ana)).toMatchObject({ gold: 500 });
   });
+
+  it('crear la aldea ignora recursos inventados y no sirve para demos vencidas', async () => {
+    const UserInstance = (await import('@/app/models/instance')).default;
+    const User = (await import('@/app/models/user')).default;
+    const create = (as: string) => call('user_instance/[userId]', 'POST', as, {
+      params: { userId: as }, body: { resources: [{ resource: 'gold', amount: 999999 }], population: { villagers: 99, maxPopulation: 99 } },
+    });
+    const ana = await createPlayer('Ana');
+    const guest = await createPlayer('Invitado_1', { kind: 'guest' });
+    const gone = await createPlayer('Invitado_2', { kind: 'guest' });
+    await UserInstance.deleteMany({});
+    await User.deleteOne({ _id: gone });
+    expect((await create(guest)).status).toBe(403);
+    expect((await create(gone)).status).toBe(403);
+    expect((await create(ana)).status).toBe(201);
+    expect(await stockOf(ana)).toMatchObject({ gold: 500 });
+  });
 });
 
 describe('comercio', () => {
@@ -162,6 +179,37 @@ describe('comercio', () => {
     expect((await offer(guest, { openOrder: false, toUsername: 'Ana' })).status).toBe(404);
     expect((await offer(ana, { openOrder: false, toUsername: 'Invitado_1' })).status).toBe(404);
   });
+
+  it('dos aceptaciones a la vez cobran una sola vez', async () => {
+    const ana = await createPlayer('Ana');
+    const beto = await createPlayer('Beto');
+    const caro = await createPlayer('Caro');
+    const { _id } = (await offer(ana, {})).body.offer;
+    const first = accept(beto, _id);
+    const results = await Promise.all([first, accept(caro, _id)]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
+    expect(await stockOf(ana)).toMatchObject({ lumber: 190, gold: 505 });
+  });
+
+  it('si no alcanza, la oferta abierta sigue disponible para otros', async () => {
+    const ana = await createPlayer('Ana');
+    const pobre = await createPlayer('Pobre', { stock: { gold: 1 } });
+    const beto = await createPlayer('Beto');
+    const { _id } = (await offer(ana, {})).body.offer;
+    expect((await accept(pobre, _id)).status).toBe(400);
+    expect((await accept(beto, _id)).status).toBe(200);
+  });
+
+  it('rechazar solo sirve para el destinatario y mientras esté pendiente', async () => {
+    const ana = await createPlayer('Ana');
+    const beto = await createPlayer('Beto');
+    const reject = (as: string, id: string) => call('trade/offer/[id]/reject', 'POST', as, { params: { id } });
+    const open = (await offer(ana, {})).body.offer;
+    expect((await reject(beto, open._id)).status).toBe(403);
+    const direct = (await offer(ana, { openOrder: false, toUsername: 'Beto' })).body.offer;
+    await accept(beto, direct._id);
+    expect((await reject(beto, direct._id)).status).toBe(400);
+  });
 });
 
 describe('mensajes', () => {
@@ -196,6 +244,23 @@ describe('mensajes', () => {
     expect(JSON.stringify(body)).not.toContain('Solo para jugadores');
     expect((await send(guest, {})).status).toBe(403);
     expect((await send(ana, { messageType: 'private', toUsername: 'Invitado_1' })).status).toBe(404);
+  });
+
+  it('no deja mandarse recursos a uno mismo, que los duplicaba', async () => {
+    const ana = await createPlayer('Ana');
+    const resourceAttachments = [{ resource: 'gold', amount: 100 }];
+    expect((await send(ana, { messageType: 'private', toUsername: 'Ana', resourceAttachments })).status).toBe(400);
+    expect(await stockOf(ana)).toMatchObject({ gold: 500 });
+  });
+
+  it('con más de cien muestra los últimos, en orden', async () => {
+    const ana = await createPlayer('Ana');
+    const Message = (await import('@/app/models/messageModel')).default;
+    await Message.insertMany(Array.from({ length: 105 }, (_, i) => ({
+      senderId: ana, senderName: 'Ana', content: `m${i}`, messageType: 'global', createdAt: new Date(1_700_000_000_000 + i * 1000),
+    })));
+    const { body } = await call('messages', 'GET', ana);
+    expect([body.length, body[0].content, body[99].content]).toEqual([100, 'm5', 'm104']);
   });
 });
 
