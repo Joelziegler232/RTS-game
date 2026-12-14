@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connect } from "@/app/libs/mongodb";
 import UserInstance from "@/app/models/instance";
 import User from "@/app/models/user";
+import { getToken } from "next-auth/jwt";
 
 const ELO_RANGE = 300;
 
@@ -9,7 +10,17 @@ export async function POST(request: NextRequest) {
   try {
     await connect();
 
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    }
+
     const { userId } = await request.json();
+    
+    // Validar que el usuario intenta buscar batalla para sí mismo
+    if (token.sub !== userId) {
+      return NextResponse.json({ error: 'No tienes permiso' }, { status: 403 });
+    }
     const lastEnemyId = request.headers.get("x-last-enemy-id");
 
     if (!userId) {

@@ -170,7 +170,7 @@ useEffect(() => {
 
   window.addEventListener("instanceUpdated", handleInstanceUpdate);
   return () => window.removeEventListener("instanceUpdated", handleInstanceUpdate);
-}, []);
+}, [setBarracksArray, setUnits, user]);
 
 // recarga los datos del jugador manualmente
 async function reloadPlayerData() {
@@ -218,6 +218,18 @@ useEffect(() => {
   window.addEventListener("closeBuildingMenu", closeBarracks);
   return () => window.removeEventListener("closeBuildingMenu", closeBarracks);
 }, []);
+
+// useEffect: cerrar menú de ayuntamiento
+useEffect(() => {
+  const closeAyuntamiento = () => {
+    setAyuntamientoMenu(false);
+    setVisibleAyuntamientoDetails(false);
+    setAyuntamientoInformation(null);
+  };
+
+  window.addEventListener("closeBuildingMenu", closeAyuntamiento);
+  return () => window.removeEventListener("closeBuildingMenu", closeAyuntamiento);
+}, [setAyuntamientoMenu]);
 
 // Función para abrir detalles de generadores al hacer click
 const generadorData = useCallback(
@@ -294,7 +306,7 @@ const barracksMenu = useCallback(
     setVisibleAyuntamientoDetails(true);
     setAyuntamientoMenu(true);
   },
-  [localBuildings.ayuntamiento, ayunMenu, ayuntamientoInfo?.id]
+  [localBuildings.ayuntamiento, ayunMenu, ayuntamientoInfo?.id, setAyuntamientoMenu]
 );
 
   // dibujo del mapsss 4 con three.js
@@ -593,7 +605,18 @@ const barracksMenu = useCallback(
       }
       cameraRef.current = null;
     };
-  }, [gameMap]);
+  }, [
+    gameMap,
+    lumberCampArray,
+    goldMineArray,
+    stoneMineArray,
+    millArray,
+    houseArray,
+    ayuntamientoArray,
+    barracksArray,
+    shipyardArray,
+    marketArray,
+  ]);
 
   // Texturas cargadas UNA sola vez para optimización
 const texturesRef = useRef<{ [key: string]: THREE.Texture }>({});
@@ -626,7 +649,7 @@ const texturesRef = useRef<{ [key: string]: THREE.Texture }>({});
         document.body.style.cursor = 'grabbing';
       }
     },
-    [isDraggingCamera, draggingBuilding]
+    [draggingBuilding]
   );
 
 // movimiento del mouse
@@ -707,7 +730,20 @@ const texturesRef = useRef<{ [key: string]: THREE.Texture }>({});
         }
       }
     },
-    [isDraggingCamera, draggingBuilding, gameMap, structure]
+    [
+      isDraggingCamera,
+      draggingBuilding,
+      gameMap,
+      structure,
+      lumberCampArray,
+      goldMineArray,
+      stoneMineArray,
+      millArray,
+      houseArray,
+      ayuntamientoArray,
+      barracksArray,
+      shipyardArray,
+    ]
   );
 
   // colocamos edificiosss en el mapa 3
@@ -849,20 +885,12 @@ const texturesRef = useRef<{ [key: string]: THREE.Texture }>({});
                 // obtener datos actualizados del backend de edificiosss
                 const data = await response.json();
 
-                // ACTUALIZAR RECURSOS DEL JUGADOR
-                await fetch(`/api/user_instance/${user.id}`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    resources: [
-                      { resource: 'gold', amount: Math.floor((window as any).playerGold || 0) },
-                      { resource: 'lumber', amount: Math.floor((window as any).playerLumber || 0) },
-                      { resource: 'stone', amount: Math.floor((window as any).playerStone || 0) },
-                      { resource: 'food', amount: Math.floor((window as any).playerFood || 0) },
-                      { resource: 'money', amount: Math.floor((window as any).playerMoney || 0) },
-                    ],
-                  }),
-                });
+                // Los recursos ya fueron descuentados por el backend en el PATCH anterior
+                // Actualizar el estado local con los datos del response (que incluye recursos actualizados)
+                if (data.resources) {
+                  const foodRes = data.resources.find((r: any) => r.resource === 'food');
+                  setPlayerFood(foodRes?.amount || 0);
+                }
 
                 // ACTUALIZAR EDIFICIOS CON LOS DATOS DEL BACKEND
                 setLumberCampArray(data.buildings.filter((b: any) => b.type === "lumber"));
@@ -966,7 +994,6 @@ const texturesRef = useRef<{ [key: string]: THREE.Texture }>({});
       }
     },
     [
-      isDraggingCamera,
       draggingBuilding,
       structure,
       gameMap,
@@ -986,8 +1013,9 @@ const texturesRef = useRef<{ [key: string]: THREE.Texture }>({});
       setHouseArray,
       setAyuntamientoArray,
       setBarracksArray,
-      setShipyardArray,
+      setMarketArray,
       setStructure,
+      setPlayerFood,
     ]
   );
 
@@ -1130,6 +1158,35 @@ const removeVillager = async (buildingId: number) => {
   } catch (err) {
     console.error(err);
     alert("No hay aldeanos asignados para quitar");
+  }
+};
+
+const upgradeExtraction = async (buildingId: number) => {
+  try {
+    const response = await fetch(`/api/user_instance/${user.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upgradeExtractionBuilding: { id: buildingId } }),
+    });
+
+    const updatedInstance = await response.json();
+    if (!response.ok) {
+      alert(updatedInstance.error || "No se pudo mejorar el edificio");
+      return;
+    }
+
+    setLumberCampArray(updatedInstance.buildings.filter((b: any) => b.type === "lumber"));
+    setGoldMineArray(updatedInstance.buildings.filter((b: any) => b.type === "gold_mine"));
+    setStoneMineArray(updatedInstance.buildings.filter((b: any) => b.type === "stone_mine"));
+    setMillArray(updatedInstance.buildings.filter((b: any) => b.type === "mill"));
+
+    const foodRes = updatedInstance.resources?.find((r: any) => r.resource === "food");
+    if (foodRes) setPlayerFood(foodRes.amount || 0);
+
+    window.dispatchEvent(new CustomEvent("instanceUpdated", { detail: updatedInstance }));
+  } catch (err) {
+    console.error(err);
+    alert("Error mejorando edificio");
   }
 };
 
@@ -1297,6 +1354,7 @@ const generadorActualizado: Generadores | null =
         state={visibleBuildingDetails}
         onAssignVillager={assignVillager}
         onRemoveVillager={removeVillager}
+        onUpgradeExtraction={upgradeExtraction}
         allGenerators={[
         ...(localBuildings.lumber as Generadores[]),
         ...(localBuildings.goldMine as Generadores[]),

@@ -2,7 +2,8 @@
 import Units from '@/app/generadores/objects/Units';
 import { User } from '@/app/objects/user';
 import Image from 'next/image';
-import { Dispatch, SetStateAction, useState } from 'react';
+import { Dispatch, SetStateAction, useEffect, useRef, useState } from 'react';
+import styles from './BuildingPanels.module.css';
 
 const units_Array: Units[] = [
   {
@@ -54,102 +55,123 @@ export default function CreacionMenu({
   millArray,
   soldierCount,
 }: CreacionMenuProps) {
-  const [creacionMenu, setCreacionMenu] = useState(true); 
+  const [creating, setCreating] = useState(false);
   const [isCreatingUnit, setIsCreatingUnit] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  // Función para crear un unidadesss 1
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        window.dispatchEvent(new CustomEvent('closeBuildingMenu'));
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Crea aldeano si hay comida, capacidad y no hay otra unidad en cola.
   const handleCreateVillager = async () => {
-    // Si ya hay uno en cola no permitimos crear otro
-    if (quantity > 0) {
+    if (quantity > 0 || creating) {
       return;
     }
 
+    setCreating(true);
+    setIsCreatingUnit(true);
+
     try {
-      // Calculamos cuántos aldeanos están trabajando en edificios
       const aldeanosTrabajando =
         (lumberCampArray?.reduce((sum, b) => sum + (b.obreros || 0), 0) || 0) +
         (goldMineArray?.reduce((sum, b) => sum + (b.obreros || 0), 0) || 0) +
         (stoneMineArray?.reduce((sum, b) => sum + (b.obreros || 0), 0) || 0) +
         (millArray?.reduce((sum, b) => sum + (b.obreros || 0), 0) || 0);
 
-      // Población total actual (aldeanos libres + obreros + soldados)
       const poblacionActual = playerVillagers + aldeanosTrabajando + soldierCount;
 
-      // Validación: límite de población
       if (poblacionActual + 1 > playerPopulationCap) {
         alert(`Límite de población alcanzado: ${poblacionActual}/${playerPopulationCap}`);
+        setCreating(false);
+        setIsCreatingUnit(false);
         return;
       }
 
-      // Validación: comida suficiente para crear unidadesss
       if (playerFood < 20) {
         alert('No tienes suficiente comida (20)');
+        setCreating(false);
+        setIsCreatingUnit(false);
         return;
       }
 
-      // Descontamos la comida unidadesss
-      setPlayerFood(prev => prev - 20);
+      setPlayerFood((prev) => prev - 20);
 
-      // Actualizamos en el backend
       await fetch(`/api/user_instance/${user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          resources: [{ resource: 'food', amount: playerFood - 20 }]
-        })
+          resources: [{ resource: 'food', amount: playerFood - 20 }],
+        }),
       });
 
-      // Iniciamos la barra de creación de unidadesss
       setUnit(units_Array[0]);
-      setQuantity(1);  
+      setQuantity(1);
       setProgressBar(true);
-
     } catch (error) {
-      console.error("Error:", error);
-      setPlayerFood(prev => prev + 20);
-      alert("Error al iniciar creación");
+      console.error('Error:', error);
+      setPlayerFood((prev) => prev + 20);
+      alert('Error al iniciar creación');
+    } finally {
+      setCreating(false);
+      setIsCreatingUnit(false);
     }
   };
 
   if (!ayunMenu) return null;
 
   return (
-    <main>
-      <div className={`fixed bottom-0 h-[100px] w-screen flex flex-row bg-transparent transition-all duration-300 ${creacionMenu ? 'translate-y-full' : 'translate-y-0'}`}>
-        {units_Array.map((unit, index) => (
-          <div
-            key={index}
-            className="sidebar-icon group cursor-pointer hover:scale-110 transition-transform"
-            onClick={handleCreateVillager}
-            style={{
-              opacity: playerFood < 20 || isCreatingUnit ? 0.5 : 1,
-              pointerEvents: playerFood < 20 || isCreatingUnit ? 'none' : 'auto'
-            }}
-          >
-            {unit.img}
-            <span className="sidebar-name group-hover:scale-100">
-              {unit.name}
-              <br />
-              Precio: 20 Comida
-              <br />
-              Tiempo: 5s
-            </span>
+    <div ref={menuRef} className={styles.panel}>
+      <h3 className={styles.header}>Ayuntamiento</h3>
+      <div className={styles.body}>
+        <div className={styles.stats}>
+          <div className={styles.statCard}>
+            <span>Aldeanos libres</span>
+            <strong>{playerVillagers}</strong>
           </div>
-        ))}
-      </div>
+          <div className={styles.statCard}>
+            <span>Comida</span>
+            <strong>{Math.floor(playerFood)}</strong>
+          </div>
+          <div className={styles.statCard}>
+            <span>Nivel</span>
+            <strong>{playerLevel}</strong>
+          </div>
+        </div>
 
-      <button
-        onClick={() => setCreacionMenu(!creacionMenu)}
-        className={`
-          fixed bottom-[105px] left-[47%] 
-          bg-blue-600 hover:bg-blue-700 text-white font-bold 
-          px-6 py-3 rounded-lg shadow-lg z-50
-          transition-all duration-300 transform
-          ${creacionMenu ? 'translate-y-[105px]' : 'translate-y-0'}
-        `}
-      >
-        Crear Aldeano
-      </button>
-    </main>
+        <div className={styles.unitCard}>
+          <div className={styles.unitPreview}>{units_Array[0].img}</div>
+          <div>
+            <div className={styles.unitTitle}>{units_Array[0].name}</div>
+            <div className={styles.unitMeta}>Costo: 20 comida</div>
+            <div className={styles.unitMeta}>Tiempo: 5s</div>
+          </div>
+        </div>
+
+        <div className={styles.stack}>
+          <button
+            onClick={handleCreateVillager}
+            disabled={playerFood < 20 || isCreatingUnit || quantity > 0}
+            className={`${styles.button} ${styles.buttonPrimary}`}
+          >
+            {creating ? 'Creando...' : 'Crear aldeano (-20 comida)'}
+          </button>
+
+          <button
+            className={`${styles.button} ${styles.buttonDanger}`}
+            onClick={() => window.dispatchEvent(new CustomEvent('closeBuildingMenu'))}
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

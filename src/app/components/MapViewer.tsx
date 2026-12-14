@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
+import styles from "./MapViewer.module.css";
 
 const MapViewer: React.FC = () => {
   const { data: session, status } = useSession();
@@ -39,52 +40,46 @@ const MapViewer: React.FC = () => {
     loadUserMap();
   }, [status, session]);
 
-  return (
-    <div className="p-6">
-      <h1 className="text-3xl font-bold mb-4">Visor de Mapa</h1>
+  const terrainClassMap: Record<string, string> = {
+    water: styles.water,
+    sand: styles.sand,
+    plains: styles.plains,
+    forest: styles.forest,
+    mountain: styles.mountain,
+    tree: styles.tree,
+    palm: styles.palm,
+    gold: styles.gold,
+    stone: styles.stone,
+    berry: styles.berry,
+  };
 
-      {error && <p className="text-red-500 font-medium mb-4">{error}</p>}
+  return (
+    <div className="app-surface app-slide-up p-6 md:p-8">
+      <h1 className="app-title mb-2">Visor de Mapa</h1>
+      <p className="app-subtitle mb-4">Vista rápida del terreno generado para tu cuenta.</p>
+
+      {error && <p className="app-error mb-4">{error}</p>}
 
       {map ? (
         <div>
-          <h2 className="text-2xl font-semibold mb-4">Tu Mapa (100x100)</h2>
-          <div
-            className="inline-block border-4 border-gray-800 shadow-2xl"
-            style={{
-              display: "grid",
-              gridTemplateColumns: `repeat(${map.length}, 8px)`, 
-              gap: "1px",
-              backgroundColor: "#000",
-            }}
-          >
+          <h2 className="mb-4 text-2xl font-semibold">Tu Mapa (100x100)</h2>
+          <div className="inline-block overflow-hidden rounded-xl border border-teal-900/20 shadow-xl">
+            <div className={styles.mapGrid}>
             {map.flat().map((cell, index) => (
               <div
                 key={index}
                 title={cell} 
-                className="w-2 h-2" 
-                style={{
-                  backgroundColor:
-                    cell === "water" ? "#1e40af" :    
-                    cell === "sand" ? "#fde047" :     
-                    cell === "plains" ? "#86efac" :    
-                    cell === "forest" ? "#166534" :     
-                    cell === "mountain" ? "#6b7280" :   
-                    cell === "tree" ? "#22c55e" :       
-                    cell === "palm" ? "#84cc16" :       
-                    cell === "gold" ? "#fbbf24" :       
-                    cell === "stone" ? "#94a3b8" :     
-                    cell === "berry" ? "#ec4899" :      
-                    "#000000", 
-                }}
+                className={`${styles.mapCell} ${terrainClassMap[cell] || styles.unknown}`}
               />
             ))}
+            </div>
           </div>
-          <p className="mt-4 text-sm text-gray-600">
+          <p className="mt-4 text-sm text-teal-900/80">
             Total de celdas: {map.length * map[0].length} (100×100)
           </p>
         </div>
       ) : (
-        <p className="text-lg">Cargando mapa...</p>
+        <p className="text-lg text-teal-900">Cargando mapa...</p>
       )}
     </div>
   );

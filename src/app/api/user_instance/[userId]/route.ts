@@ -5,6 +5,7 @@ import User from '@/app/models/user';
 import { generateMap } from '../../mapController';
 import { structuresForBackend } from '@/app/edificios/utils/StructuresData';
 import { v4 as uuidv4 } from 'uuid';
+import { getToken } from 'next-auth/jwt';
 
 
 // ============================================================
@@ -14,6 +15,13 @@ import { v4 as uuidv4 } from 'uuid';
 export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
   try {
     await connect();
+    
+    // Validar autorización
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub || token.sub !== params.userId) {
+      return NextResponse.json({ error: 'No autenticado o sin permiso' }, { status: 403 });
+    }
+    
     const instance = await UserInstance.findOne({ userId: params.userId });
 
     if (!instance) {
@@ -37,6 +45,13 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
 export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
   try {
     await connect();
+    
+    // Validar autorización
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub || token.sub !== params.userId) {
+      return NextResponse.json({ error: 'No autenticado o sin permiso' }, { status: 403 });
+    }
+    
     const body = await request.json();
 
     // Evitar crear dos veces
@@ -85,6 +100,13 @@ export async function PATCH(
 ) {
   try {
     await connect();
+    
+    // Validar autorización
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub || token.sub !== params.userId) {
+      return NextResponse.json({ error: 'No autenticado o sin permiso' }, { status: 403 });
+    }
+    
     const body = await request.json();
 
     const instance = await UserInstance.findOne({ userId: params.userId });
@@ -202,6 +224,51 @@ export async function PATCH(
 
       arrayFilters.push({ 'elem.id': id });
       update.$inc = { ...(update.$inc || {}), 'buildings.$[elem].obreros': -1, 'population.villagers': 1 };
+    }
+
+    // 7.1) MEJORAR CAPACIDAD/PRODUCCION DE EXTRACCION (HU4)
+    if (body.upgradeExtractionBuilding) {
+      const { id } = body.upgradeExtractionBuilding;
+      const building = instance.buildings.find((b: any) => b.id === id);
+
+      if (!building) {
+        return NextResponse.json({ error: 'Building not found' }, { status: 400 });
+      }
+
+      if (!['lumber', 'gold_mine', 'stone_mine', 'mill'].includes(building.type)) {
+        return NextResponse.json({ error: 'Este edificio no se puede mejorar' }, { status: 400 });
+      }
+
+      const upgradeCost = { money: 200, stone: 40, lumber: 60 };
+      const workingResources = (instance.resources || []).map((r: any) => ({ ...r }));
+
+      for (const [res, cost] of Object.entries(upgradeCost)) {
+        const current = workingResources.find((r: any) => r.resource === res)?.amount || 0;
+        if (current < Number(cost)) {
+          return NextResponse.json(
+            { error: `Recursos insuficientes para mejorar (${res})` },
+            { status: 400 }
+          );
+        }
+      }
+
+      for (const [res, cost] of Object.entries(upgradeCost)) {
+        const found = workingResources.find((r: any) => r.resource === res);
+        if (found) found.amount -= Number(cost);
+      }
+
+      const nextCapacity = Math.min((building.maxCapacity || 200) + 150, 2000);
+      const nextProd = Math.round((building.produccion_hora || 0) * 1.15);
+
+      arrayFilters.push({ 'elem.id': id });
+      update.$set = {
+        ...(update.$set || {}),
+        resources: workingResources,
+        'buildings.$[elem].maxCapacity': nextCapacity,
+        'buildings.$[elem].produccion_hora': nextProd,
+      };
+
+      instance.resources = workingResources;
     }
 
     // 8) ENTRENAR SOLDADOSSS EN CUARTEL

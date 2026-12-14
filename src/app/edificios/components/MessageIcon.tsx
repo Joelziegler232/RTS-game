@@ -9,13 +9,13 @@ const MessageIcon = () => {
   };
 // messajesss 1
   return (
-    <div className="fixed bottom-4 right-4 z-50">
+    <div className="fixed bottom-4 right-4 z-[1200] sm:bottom-5 sm:right-5">
       {/* Botón flotante para abrir el buzón */}
       <button 
-        className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded" 
+        className="rounded-xl border border-teal-700/30 bg-white/90 px-4 py-2 text-sm font-bold text-teal-900 shadow-xl backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-teal-50" 
         onClick={toggleInbox}
       >
-        Mostrar Buzón
+        {showInbox ? 'Cerrar buzon' : 'Buzon'}
       </button>
 
       {/* Muestra el buzón solo cuando showInbox es true */}

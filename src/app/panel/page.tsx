@@ -3,6 +3,7 @@
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useState, ChangeEvent, FormEvent } from 'react';
 
 export default function ProfilePage() {
@@ -200,9 +201,11 @@ export default function ProfilePage() {
           <p className="text-white mb-2">Email: {session.user.email}</p>
           <div className="mb-4">
             {previewUrl ? (
-              <img
+              <Image
                 src={previewUrl}
                 alt="Foto de perfil"
+                width={96}
+                height={96}
                 className="w-24 h-24 rounded-full border-2 border-gray-700 object-cover mx-auto"
               />
             ) : (

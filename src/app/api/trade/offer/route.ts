@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connect } from "@/app/libs/mongodb";
 import TradeOffer from "@/app/models/tradeOffer";
 import User from "@/app/models/user";
+import UserInstance from "@/app/models/instance";
 import { getToken } from "next-auth/jwt";
 
 export async function POST(req: NextRequest) {
@@ -12,20 +13,42 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
   
-  const { toUsername, offer, request } = await req.json();
+  const { toUsername, offer, request, openOrder } = await req.json();
 
-  const toUser = await User.findOne({ fullname: new RegExp(`^${toUsername}$`, 'i') });
-  if (!toUser) {
-    return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
+  let toUser: any = null;
+  if (!openOrder) {
+    toUser = await User.findOne({ fullname: new RegExp(`^${toUsername}$`, 'i') });
+    if (!toUser) {
+      return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
+    }
+
+    if (toUser._id.toString() === token.sub) {
+      return NextResponse.json({ error: "No te puedes ofrecer a ti mismo" }, { status: 400 });
+    }
   }
 
-  if (toUser._id.toString() === token.sub) {
-    return NextResponse.json({ error: "No te puedes ofrecer a ti mismo" }, { status: 400 });
-  }
+  const fromInstance = await UserInstance.findOne({ userId: token.sub });
+  const toInstance = toUser ? await UserInstance.findOne({ userId: toUser._id }) : null;
+
+  const fromLocation = fromInstance?.location || { x: 0, y: 0 };
+  const toLocation = toInstance?.location || null;
+  const distance = toLocation
+    ? Math.sqrt(
+        Math.pow((fromLocation.x || 0) - (toLocation.x || 0), 2) +
+          Math.pow((fromLocation.y || 0) - (toLocation.y || 0), 2)
+      )
+    : null;
+
+  const estimatedSeconds = distance !== null ? Math.max(30, Math.round(distance * 2)) : null;
 
   const newOffer = new TradeOffer({
     fromUser: token.sub,                         
-    toUser: toUser._id,                               
+    toUser: toUser?._id || null,
+    fromUserLocation: fromLocation,
+    toUserLocation: toLocation,
+    distance: distance !== null ? Math.round(distance) : null,
+    estimated_arrival_seconds: estimatedSeconds,
+    estimated_arrival_timestamp: estimatedSeconds ? new Date(Date.now() + estimatedSeconds * 1000) : null,
     fromResources: new Map(Object.entries(offer)),    
     toResources: new Map(Object.entries(request)),    
   });

@@ -6,11 +6,11 @@ function Navbar() {
   const { data: session } = useSession();
 
   return (
-    <nav className='bg-zinc-600 p-8'>
-      <div className='flex justify-between container mx-auto'>
+    <nav className='border-b border-teal-800/10 bg-white/75 p-4 backdrop-blur-md'>
+      <div className='container mx-auto flex items-center justify-between'>
         {/* Enlace al inicio */}
-        <Link href="/">
-          <a className='font-bold text-xl'>RTS</a>
+        <Link href="/" className='text-xl font-bold tracking-tight text-teal-900'>
+          RTS
         </Link>
 
         {/* Menú de navegación */}
@@ -19,13 +19,13 @@ function Navbar() {
           {!session && (
             <>
               <li>
-                <Link href="/login" passHref>
-                  <a className='px-4 py-2 bg-blue-500 text-white rounded'>Login</a>
+                <Link href="/login" className='rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800'>
+                  Login
                 </Link>
               </li>
               <li>
-                <Link href="/register" passHref>
-                  <a className='px-4 py-2 bg-blue-500 text-white rounded'>Register</a>
+                <Link href="/register" className='rounded-lg bg-amber-500 px-4 py-2 font-medium text-white hover:bg-amber-600'>
+                  Register
                 </Link>
               </li>
             </>
@@ -33,8 +33,8 @@ function Navbar() {
 
           {/* Botón Home siempre visible */}
           <li>
-            <Link href="/welcome" passHref>
-              <a className='px-4 py-2 bg-blue-500 text-white rounded'>Home</a>
+            <Link href="/welcome" className='rounded-lg bg-white px-4 py-2 font-medium text-teal-900 ring-1 ring-teal-700/25 hover:bg-teal-50'>
+              Home
             </Link>
           </li>
         </ul>

@@ -17,12 +17,32 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     .populate('toUser', 'fullname');
 
   if (!offer) return NextResponse.json({ error: "Oferta no encontrada" }, { status: 404 });
-  if (offer.toUser._id.toString() !== token.sub) return NextResponse.json({ error: "No eres el destinatario" }, { status: 403 });
+
+  // Si es orden abierta, el primer usuario que acepta queda como destinatario.
+  if (!offer.toUser) {
+    if (offer.fromUser._id.toString() === token.sub) {
+      return NextResponse.json({ error: "No puedes aceptar tu propia orden" }, { status: 400 });
+    }
+    offer.toUser = token.sub as any;
+  }
+
+  if (offer.toUser._id?.toString ? offer.toUser._id.toString() !== token.sub : offer.toUser.toString() !== token.sub) {
+    return NextResponse.json({ error: "No eres el destinatario" }, { status: 403 });
+  }
   if (offer.status !== 'pending') return NextResponse.json({ error: "Oferta ya procesada" }, { status: 400 });
 
   const fromInstance = await UserInstance.findOne({ userId: offer.fromUser._id });
-  const toInstance = await UserInstance.findOne({ userId: offer.toUser._id });
+  const toUserId = offer.toUser._id?.toString ? offer.toUser._id : offer.toUser;
+  const toInstance = await UserInstance.findOne({ userId: toUserId });
   if (!fromInstance || !toInstance) return NextResponse.json({ error: "Instancia no encontrada" }, { status: 404 });
+
+  const dx = (fromInstance.location?.x || 0) - (toInstance.location?.x || 0);
+  const dy = (fromInstance.location?.y || 0) - (toInstance.location?.y || 0);
+  const distance = Math.round(Math.sqrt(dx * dx + dy * dy));
+  const estimatedSeconds = Math.max(30, distance * 2);
+  offer.distance = distance;
+  offer.estimated_arrival_seconds = estimatedSeconds;
+  offer.estimated_arrival_timestamp = new Date(Date.now() + estimatedSeconds * 1000);
 
   const getRes = (inst: any, res: string) => inst.resources.find((r: any) => r.resource === res)?.amount || 0;
   const setRes = (inst: any, res: string, amount: number) => {

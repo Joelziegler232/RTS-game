@@ -30,9 +30,12 @@ export default function MercadoPage() {
 
   // PESTAÑA COMERCIO REAL
   const [searchName, setSearchName] = useState('');
+  const [openOrder, setOpenOrder] = useState(true);
   const [offer, setOffer] = useState({ lumber: 0, stone: 0, food: 0, gold: 0, money: 0 });
   const [request, setRequest] = useState({ lumber: 0, stone: 0, food: 0, gold: 0, money: 0 });
   const [pendingOffers, setPendingOffers] = useState<any[]>([]);
+  const [filterResource, setFilterResource] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<'recent' | 'distance'>('recent');
 
   const resourceOptions = ["money", "gold", "lumber", "stone", "food"] as const;
 
@@ -102,7 +105,7 @@ export default function MercadoPage() {
 
   const sendOffer = async () => {
     setMessage("");
-    if (!searchName.trim()) return setMessage("Nombre requerido");
+    if (!openOrder && !searchName.trim()) return setMessage("Nombre requerido");
     const totalOffer = Object.values(offer).reduce((a, b) => a + b, 0);
     const totalRequest = Object.values(request).reduce((a, b) => a + b, 0);
     if (totalOffer === 0 || totalRequest === 0) return setMessage("Ofrece y pide algo");
@@ -110,7 +113,7 @@ export default function MercadoPage() {
     const res = await fetch('/api/trade/offer', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ toUsername: searchName, offer, request }),
+      body: JSON.stringify({ toUsername: searchName, offer, request, openOrder }),
     });
 
     const data = await res.json();
@@ -133,6 +136,29 @@ export default function MercadoPage() {
       fetchResources();
     }
   };
+
+  const cancelOffer = async (id: string) => {
+    const res = await fetch(`/api/trade/offer/${id}/cancel`, { method: 'POST' });
+    const data = await res.json();
+    setMessage(res.ok ? 'Oferta cancelada' : data.error || 'Error');
+    if (res.ok) {
+      fetchPendingOffers();
+    }
+  };
+
+  const filteredOffers = pendingOffers
+    .filter((o) => {
+      if (filterResource === 'all') return true;
+      const fromEntries = Object.entries(o.fromResources || {});
+      const toEntries = Object.entries(o.toResources || {});
+      return [...fromEntries, ...toEntries].some(([k, v]: any) => k === filterResource && Number(v) > 0);
+    })
+    .sort((a, b) => {
+      if (sortBy === 'distance') {
+        return (a.relativeDistance || 999999) - (b.relativeDistance || 999999);
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
 
   return (
     <div className="min-h-screen bg-gray-900 text-white p-8">
@@ -221,13 +247,18 @@ export default function MercadoPage() {
             <div className="bg-gray-800 p-10 rounded-2xl">
               <h2 className="text-4xl mb-8 text-green-400">Enviar Oferta</h2>
               <div className="mb-8">
+                <label className="mb-3 flex items-center gap-2 text-lg text-slate-200">
+                  <input type="checkbox" checked={openOrder} onChange={(e) => setOpenOrder(e.target.checked)} />
+                  Crear como orden abierta (cualquiera puede aceptarla)
+                </label>
                 <label htmlFor="player-name" className="block text-2xl mb-4">Nombre del jugador</label>
                 <input
                   id="player-name"
                   type="text"
                   value={searchName}
                   onChange={e => setSearchName(e.target.value)}
-                  placeholder="Nombre exacto"
+                  placeholder={openOrder ? "Opcional en orden abierta" : "Nombre exacto"}
+                  disabled={openOrder}
                   className="w-full p-6 text-2xl bg-gray-700 rounded-xl"
                 />
               </div>
@@ -273,13 +304,40 @@ export default function MercadoPage() {
 
             <div className="bg-gray-800 p-10 rounded-2xl">
               <h2 className="text-4xl mb-8 text-yellow-400">Ofertas Pendientes</h2>
-              {pendingOffers.length === 0 ? (
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <select
+                  aria-label="Filtrar ofertas por recurso"
+                  value={filterResource}
+                  onChange={(e) => setFilterResource(e.target.value)}
+                  className="rounded bg-gray-700 px-3 py-2"
+                >
+                  <option value="all">Todos los recursos</option>
+                  <option value="lumber">Madera</option>
+                  <option value="stone">Piedra</option>
+                  <option value="food">Comida</option>
+                  <option value="gold">Oro</option>
+                  <option value="money">Dinero</option>
+                </select>
+                <select
+                  aria-label="Ordenar ofertas"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as 'recent' | 'distance')}
+                  className="rounded bg-gray-700 px-3 py-2"
+                >
+                  <option value="recent">Mas recientes</option>
+                  <option value="distance">Menor distancia</option>
+                </select>
+              </div>
+              {filteredOffers.length === 0 ? (
                 <p className="text-2xl text-gray-400 text-center py-20">No hay ofertas pendientes</p>
               ) : (
-                pendingOffers.map(o => (
+                filteredOffers.map(o => (
                   <div key={o._id} className="bg-gray-700 p-8 rounded-2xl mb-6">
                     <p className="text-2xl font-bold mb-2">
-                      {o.fromUser.fullname} → {o.toUser.fullname}
+                      {o.fromUser?.fullname || 'Jugador'} → {o.toUser?.fullname || 'Orden abierta'}
+                    </p>
+                    <p className="text-sm text-slate-300 mb-2">
+                      Distancia: {o.relativeDistance ?? '-'} · ETA: {o.estimated_arrival_seconds ?? '-'}s · Estado: {o.status}
                     </p>
                     <p className="text-xl mb-1">
                       Ofrece: {Object.entries(o.fromResources).map(([k,v]: any) => v>0 && `${v} ${k}`).filter(Boolean).join(', ')}
@@ -287,9 +345,14 @@ export default function MercadoPage() {
                     <p className="text-xl mb-4">
                       Pide: {Object.entries(o.toResources).map(([k,v]: any) => v>0 && `${v} ${k}`).filter(Boolean).join(', ')}
                     </p>
-                    {o.toUser._id.toString() === session?.user?.id && (
+                    {(o.toUser?._id?.toString() === session?.user?.id || !o.toUser) && o.fromUser?._id?.toString() !== session?.user?.id && (
                       <button onClick={() => acceptOffer(o._id)} className="px-12 py-6 bg-green-600 hover:bg-green-700 text-3xl font-bold rounded-xl">
                         ACEPTAR OFERTA
+                      </button>
+                    )}
+                    {o.fromUser?._id?.toString() === session?.user?.id && o.status === 'pending' && (
+                      <button onClick={() => cancelOffer(o._id)} className="ml-3 px-8 py-6 bg-red-600 hover:bg-red-500 text-xl font-bold rounded-xl">
+                        CANCELAR
                       </button>
                     )}
                   </div>

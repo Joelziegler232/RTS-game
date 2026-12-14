@@ -8,14 +8,14 @@ import { getMessages, sendMessage } from '../utils/msgServices';
 import Image from 'next/image';
 
 // Componente que muestra cada mensaje individual
-const MessageItem = ({ sender, senderPicture, content, timestamp }: any) => {
+const MessageItem = ({ sender, senderPicture, content, timestamp, messageType, resourceAttachments }: any) => {
   const date = new Date(timestamp).toLocaleTimeString('es-ES', { 
     hour: '2-digit', 
     minute: '2-digit' 
   });
 
   return (
-    <div className="flex items-start gap-3 animate-in slide-in-from-left-2">
+    <div className="flex items-start gap-3 rounded-xl border border-teal-700/15 bg-white/70 p-3">
       {/* Avatar del remitente */}
       {senderPicture ? (
         <Image
@@ -23,22 +23,34 @@ const MessageItem = ({ sender, senderPicture, content, timestamp }: any) => {
           alt={sender || "Guerrero"}
           width={32}
           height={32}
-          className="rounded-full object-cover border-2 border-yellow-500 shadow-lg"
+          className="rounded-full border-2 border-teal-600/35 object-cover shadow"
         />
       ) : (
         // Avatar por defecto si no hay foto
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-xs">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-teal-600 to-cyan-500 text-xs font-bold text-white">
           {sender ? sender[0].toUpperCase() : "?"}
         </div>
       )}
       <div className="flex-1">
         {/* Nombre y hora */}
         <div className="flex items-center gap-2">
-          <span className="font-bold text-yellow-400">{sender || "Anónimo"}</span>
-          <span className="text-xs text-gray-500">· {date}</span>
+          <span className="font-bold text-teal-900">{sender || "Anonimo"}</span>
+          <span className="text-xs text-slate-500">· {date}</span>
         </div>
         {/* Contenido del mensaje */}
-        <p className="text-white mt-1">{content}</p>
+        <p className="mt-1 text-slate-800">{content}</p>
+        {messageType === 'private' && (
+          <p className="mt-1 text-xs font-semibold text-amber-700">Mensaje privado</p>
+        )}
+        {Array.isArray(resourceAttachments) && resourceAttachments.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {resourceAttachments.map((r: any, idx: number) => (
+              <span key={`${r.resource}-${idx}`} className="rounded bg-emerald-100 px-2 py-1 text-xs text-emerald-800">
+                {r.resource}: {r.amount}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -48,6 +60,10 @@ const Inbox = () => {
   const { data: session } = useSession();
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
+  const [toUsername, setToUsername] = useState('');
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [attachResource, setAttachResource] = useState<'gold' | 'food' | 'lumber' | 'stone' | 'money'>('gold');
+  const [attachAmount, setAttachAmount] = useState<number>(0);
 
   useEffect(() => {
     const fetch = async () => {
@@ -67,8 +83,17 @@ const Inbox = () => {
   const handleSend = async () => {
     if (!newMessage.trim() || !session?.user?.id) return;
 
-    await sendMessage(session.user.id as string, newMessage);
+    const attachments = attachAmount > 0 ? [{ resource: attachResource, amount: attachAmount }] : [];
+
+    await sendMessage(session.user.id as string, newMessage, {
+      messageType: isPrivate ? 'private' : 'global',
+      toUsername: isPrivate ? toUsername.trim() : undefined,
+      resourceAttachments: attachments,
+    });
+
     setNewMessage('');
+    setAttachAmount(0);
+    if (!isPrivate) setToUsername('');
     const updated = await getMessages();
     setMessages(updated);
   };
@@ -88,15 +113,15 @@ const Inbox = () => {
   };
 
   return (
-    <Card className="max-w-md w-full bg-gray-900 border-yellow-600 border-4 shadow-2xl">
+    <Card className="mt-3 w-[92vw] max-w-md overflow-hidden rounded-2xl border border-teal-700/25 bg-white/90 shadow-2xl backdrop-blur-md">
       {/* Cabecera */}
-      <CardHeader className="bg-yellow-600 text-black">
-        <CardTitle className="text-2xl font-black text-center">BUZÓN</CardTitle>
+      <CardHeader className="border-b border-teal-700/20 bg-gradient-to-r from-teal-700 to-cyan-700 py-3 text-white">
+        <CardTitle className="text-center text-lg font-black tracking-wide">Buzon global</CardTitle>
       </CardHeader>
 
       {/* Área de mensajes con scroll independiente */}
       <CardContent 
-        className="max-h-96 overflow-y-auto p-5 space-y-4 scrollbar-thin select-none"
+        className="max-h-80 select-none space-y-3 overflow-y-auto p-4 scrollbar-thin sm:max-h-96"
         onWheel={(e) => {
           e.stopPropagation(); // Detiene la propagación al mapa
           const el = e.currentTarget;
@@ -108,10 +133,10 @@ const Inbox = () => {
             e.preventDefault();
           }
         }}
-        style={{ overscrollBehaviorY: 'contain' }} // Extra protección contra scroll del fondo
+        style={{ overscrollBehaviorY: 'contain' }}
       >
         {messages.length === 0 ? (
-          <p className="text-center text-gray-500 italic">No hay mensajes...</p>
+          <p className="py-2 text-center italic text-slate-500">No hay mensajes...</p>
         ) : (
           messages.map((msg) => (
             <MessageItem key={msg._id} {...msg} />
@@ -120,18 +145,56 @@ const Inbox = () => {
       </CardContent>
 
       {/* Pie para escribir y enviar mensajes */}
-      <CardFooter className="p-4 bg-gray-800 border-t-4 border-yellow-600">
-        <div className="flex gap-2 w-full">
-          <Textarea
-            value={newMessage} 
-            onChange={(e) => setNewMessage(e.target.value)}
-            placeholder="Escribe tu mensaje..."
-            className="bg-gray-700 text-white border-yellow-600 placeholder-gray-400"
-            onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
-          />
-          <Button onClick={handleSend} className="bg-yellow-600 hover:bg-yellow-500 text-black font-bold">
-            Enviar
-          </Button>
+      <CardFooter className="border-t border-teal-700/20 bg-white/75 p-3">
+        <div className="w-full space-y-2">
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1 text-xs text-slate-700">
+              <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+              Privado
+            </label>
+            {isPrivate && (
+              <input
+                value={toUsername}
+                onChange={(e) => setToUsername(e.target.value)}
+                placeholder="Destinatario"
+                className="h-9 flex-1 rounded border border-teal-700/25 px-2 text-sm"
+              />
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Recurso a adjuntar"
+              value={attachResource}
+              onChange={(e) => setAttachResource(e.target.value as any)}
+              className="h-9 rounded border border-teal-700/25 px-2 text-sm"
+            >
+              <option value="gold">Oro</option>
+              <option value="food">Comida</option>
+              <option value="lumber">Madera</option>
+              <option value="stone">Piedra</option>
+              <option value="money">Dinero</option>
+            </select>
+            <input
+              type="number"
+              min={0}
+              value={attachAmount}
+              onChange={(e) => setAttachAmount(Number(e.target.value) || 0)}
+              placeholder="Adjuntar"
+              className="h-9 w-24 rounded border border-teal-700/25 px-2 text-sm"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Textarea
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+              placeholder="Escribe tu mensaje..."
+              className="min-h-[42px] resize-none border-teal-700/25 bg-white text-slate-800 placeholder-slate-400"
+              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
+            />
+            <Button onClick={handleSend} className="bg-teal-700 px-4 font-bold text-white hover:bg-teal-600">
+              Enviar
+            </Button>
+          </div>
         </div>
       </CardFooter>
     </Card>

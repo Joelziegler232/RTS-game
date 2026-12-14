@@ -5,6 +5,7 @@ import UserInstance from "@/app/models/instance";
 import { uploadToCloudinary } from "@/app/utils/cloudinary";
 import bcrypt from "bcryptjs";
 import { generateMap } from "@/app/api/mapController";
+import { v4 as uuidv4 } from "uuid";
 // registersss 2
 export async function POST(request: NextRequest) {
   try {
@@ -99,19 +100,58 @@ export async function POST(request: NextRequest) {
       { resource: "stone", amount: 50 },
     ];
 
+    // Crear aldeano inicial gratis (HU4)
+    const initialVillager = {
+      id: uuidv4(),
+      type: 'villager',
+      position: { x: 48, y: 48 }, // Centro del mapa
+      status: 'idle',
+    };
+
+    // Generar ubicación única en el mundo (HU1)
+    // Se intenta varias veces para evitar colisiones de instancia.
+    let randomLocation = { x: 0, y: 0 };
+    let locationFound = false;
+    for (let i = 0; i < 30; i++) {
+      const candidate = {
+        x: Math.floor(Math.random() * 1000),
+        y: Math.floor(Math.random() * 1000),
+      };
+
+      const exists = await UserInstance.exists({
+        "location.x": candidate.x,
+        "location.y": candidate.y,
+      });
+
+      if (!exists) {
+        randomLocation = candidate;
+        locationFound = true;
+        break;
+      }
+    }
+
+    if (!locationFound) {
+      // Fallback determinista para asegurar creación aun con alta ocupación.
+      const seed = Number(String(user._id).slice(-6)) || Date.now();
+      randomLocation = {
+        x: seed % 1000,
+        y: Math.floor(seed / 7) % 1000,
+      };
+    }
+
     // se crea la instancia del jugador
     const userInstance = new UserInstance({
       userId: user._id,
-      location: { x: 0, y: 0 },
+      location: randomLocation,
       resources: initialResources,
       buildings: [],
-      units: [],
+      units: [initialVillager],
       aumentadores: [],
       map: {
         grid: mapGrid,
         createdAt: new Date(),
       },
-      population: { villagers: 0, maxPopulation: 5 },
+      population: { villagers: 1, maxPopulation: 5 },
       level: 1,
     });
     // se guarda en mongodb

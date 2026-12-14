@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 
 interface UnitProps {
@@ -24,26 +24,29 @@ export default function Unit({
   const unitRef = useRef<THREE.Sprite | null>(null);
 
   // Solo pueden estar en plains o grass
-  const validTerrains = ['plains', 'grass'];
+  const validTerrains = useMemo(() => ['plains', 'grass'], []);
 
   // Posiciones ocupadas por edificios
-  const occupiedPositions = new Set<string>();
-  buildings.forEach((b) => {
-    if (b.position?.x != null && b.position?.y != null) {
-      const x = Math.floor(b.position.x);
-      const y = Math.floor(b.position.y);
-      occupiedPositions.add(`${x},${y}`);
-    }
-  });
+  const occupiedPositions = useMemo(() => {
+    const positions = new Set<string>();
+    buildings.forEach((b) => {
+      if (b.position?.x != null && b.position?.y != null) {
+        const x = Math.floor(b.position.x);
+        const y = Math.floor(b.position.y);
+        positions.add(`${x},${y}`);
+      }
+    });
+    return positions;
+  }, [buildings]);
 
-  const isValidSpot = (x: number, y: number): boolean => {
+  const isValidSpot = useCallback((x: number, y: number): boolean => {
     if (y < 0 || y >= gameMap.length || x < 0 || x >= gameMap[0].length) return false;
     if (!validTerrains.includes(gameMap[y][x])) return false;
     if (occupiedPositions.has(`${x},${y}`)) return false;
     return true;
-  };
+  }, [gameMap, occupiedPositions, validTerrains]);
 
-  const findValidPosition = (startX: number, startY: number) => {
+  const findValidPosition = useCallback((startX: number, startY: number) => {
     const sx = Math.round(startX);
     const sy = Math.round(startY);
 
@@ -78,7 +81,7 @@ export default function Unit({
 
     // Último recurso
     return { x: Math.floor(mapWidth / 2), y: Math.floor(mapHeight / 2) };
-  };
+  }, [gameMap, isValidSpot, mapHeight, mapWidth]);
 
   useEffect(() => {
     if (!initialPosition || !gameMap || gameMap.length === 0) return;
@@ -116,7 +119,7 @@ export default function Unit({
         unitRef.current = null;
       }
     };
-  }, [scene, mapWidth, mapHeight, initialPosition, type, gameMap, buildings]);
+  }, [scene, mapWidth, mapHeight, initialPosition, type, gameMap, buildings, findValidPosition]);
 
   return null;
 }

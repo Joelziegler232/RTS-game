@@ -68,6 +68,7 @@ const [lastReport, setLastReport] = useState<any>(null);
 const [showAttackAlert, setShowAttackAlert] = useState(false);
 const [latestAttack, setLatestAttack] = useState<any>(null);
 const [seenAttacks, setSeenAttacks] = useState<Set<string>>(new Set());
+const [missionToast, setMissionToast] = useState<string | null>(null);
 // aca se calcula la población total del jugador unidadesss
 //refreshh
 const totalPopulation = playerVillagers + 
@@ -300,7 +301,7 @@ const totalPopulation = playerVillagers +
     };
 
     fetchUserData();
-  }, [session]);
+  }, [session, seenAttacks]);
   
  // ACTUALIZACIÓN AUTOMÁTICA de instancia al crear edificios o unidades
 useEffect(() => {
@@ -643,6 +644,19 @@ useEffect(() => {
   return () => window.removeEventListener("battleResult", handleBattleResult);
 }, [session?.user?.id, seenAttacks]);
 
+// Notificación rápida de misiones enviadas desde /nearby
+useEffect(() => {
+  const handler = (e: any) => {
+    const summary = e?.detail?.summary;
+    if (!summary) return;
+    setMissionToast(`Misiones enviadas: ${summary.ok} exitosas / ${summary.failed} fallidas`);
+    setTimeout(() => setMissionToast(null), 7000);
+  };
+
+  window.addEventListener("battleMissionsUpdate", handler);
+  return () => window.removeEventListener("battleMissionsUpdate", handler);
+}, []);
+
 //  SINCRONIZACIÓN CON BACKEND
 useEffect(() => {
   // refreshh
@@ -774,7 +788,7 @@ const searchBattle = async () => {
     router.push('/welcome');
   };
   if (status === 'loading') {
-    return <div className="container mx-auto text-center text-white">Cargando...</div>;
+    return <div className="app-shell text-center text-teal-900">Cargando...</div>;
   }
 // funcion para el ataque
  const handleAttack = async () => {
@@ -827,28 +841,38 @@ const searchBattle = async () => {
         )}
       </div>
 
-      {/* RESOURCE BAR
-      // aca se muentra las unidadesss y recursosss */}
+      {/* RESOURCE BAR */}
       <div className={styles.resourceBar}>
       <div className={styles.populationItem}>
-      Población: {totalPopulation}/{playerPopulationCap}
+      Poblacion {totalPopulation}/{playerPopulationCap}
       </div>
 
         <div className={styles.levelItem}>
-          Nivel: {playerLevel}
+          Nivel {playerLevel}
         </div>
         
-        <div className={styles.resourceItem}>Soldados: {soldierCount}</div>
+        <div className={styles.resourceItem}>Soldados {soldierCount}</div>
         <div className={styles.resourceItem}>
-          Aldeanos Disponibles: {playerVillagers}
+          Aldeanos libres {playerVillagers}
         </div>
-        {/* el HUD redondea y muentra los recursos de generadoresss en el HUD 5*/ }
-        <div className={styles.resourceItem}>Madera: {Math.floor(playerLumber)}</div>
-        <div className={styles.resourceItem}>Comida: {Math.floor(playerFood)}</div> 
-        <div className={styles.resourceItem}>Piedras: {Math.floor(playerStone)}</div>
-        <div className={styles.resourceItem}>Oro: {Math.floor(playerGold)}</div>
-        <div className={styles.resourceItem}>Dinero: {Math.floor(playerMoney)}</div>
+        <div className={styles.resourceItem}>Madera {Math.floor(playerLumber)}</div>
+        <div className={styles.resourceItem}>Comida {Math.floor(playerFood)}</div> 
+        <div className={styles.resourceItem}>Piedra {Math.floor(playerStone)}</div>
+        <div className={styles.resourceItem}>Oro {Math.floor(playerGold)}</div>
+        <div className={styles.resourceItem}>Dinero {Math.floor(playerMoney)}</div>
+        <button
+          onClick={() => router.push('/nearby')}
+          className="ml-2 rounded-md bg-cyan-700 px-3 py-1 text-xs font-bold text-white hover:bg-cyan-600"
+        >
+          Instancias cercanas
+        </button>
       </div>
+
+      {missionToast && (
+        <div className="fixed right-4 top-20 z-50 rounded-lg border border-cyan-400/35 bg-slate-900/95 px-4 py-3 text-sm font-semibold text-cyan-100 shadow-lg backdrop-blur">
+          {missionToast}
+        </div>
+      )}
 
 
       {/* MENÚ DE CREACIÓN */}
@@ -883,9 +907,8 @@ const searchBattle = async () => {
           ayuntamiento={ayuntamientoArray[0]!}
           setQuantity={setQuantity}
           userId={session?.user?.id || ''}
-          setPlayerVillagers={setPlayerVillagers}
-          setUnits={setUnits}
-           setPlayerFood={setPlayerFood} 
+          playerFood={playerFood}
+          setPlayerFood={setPlayerFood} 
         />
       )}
 
@@ -948,42 +971,52 @@ const searchBattle = async () => {
 
 
       {/* CONSTRUCCIÓN DE EDIFICIOS */}
-      <Container className={`fixed ${styles.uiContainer}`}>
+      <Container className={styles.uiContainer}>
         <div className={styles.buildButtonWrapper}>
           <Button
             variant="contained"
             color="primary"
             onClick={() => setDrawerOpen(true)}
+            sx={{
+              borderRadius: '10px',
+              textTransform: 'none',
+              fontWeight: 700,
+              background: 'linear-gradient(180deg, #0f766e 0%, #115e59 100%)',
+              boxShadow: '0 8px 18px rgba(15, 118, 110, 0.28)',
+              '&:hover': {
+                background: 'linear-gradient(180deg, #0d6b63 0%, #0f5752 100%)',
+              },
+            }}
           >
             Construir Edificios
           </Button>
 
       {/* CARTEL de ataque */}
       {showAttackAlert && latestAttack && (
-        <div className="fixed inset-0 bg-black/95 z-60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <motion.div
             initial={{ scale: 0, rotate: -180 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: "spring", stiffness: 120, damping: 15 }}
-            className="relative bg-gradient-to-b from-red-900 via-black to-red-950 border-8 border-red-600 rounded-3xl p-12 max-w-3xl text-center shadow-2xl"
+            className="relative w-full max-w-2xl rounded-3xl border border-rose-400/45 bg-gradient-to-b from-rose-900/90 via-slate-950 to-rose-950/90 p-8 text-center text-white shadow-2xl"
           >
-            <h1 className="text-8xl font-black text-red-500 mb-10 drop-shadow-2xl">
-              ¡FUISTE ATACADO!
+            <h1 className="mb-6 text-4xl font-black text-rose-300 md:text-5xl">
+              Fuiste atacado
             </h1>
 
-            <div className="space-y-6 text-3xl text-white">
+            <div className="space-y-4 text-lg md:text-2xl">
               {latestAttack.attackerWins ? (
                 <>
-                  <p className="text-5xl text-orange-400 font-bold">
-                    {latestAttack.attackerName || "Un enemigo"} te saqueó
+                  <p className="text-2xl font-bold text-orange-300 md:text-3xl">
+                    {latestAttack.attackerName || "Un enemigo"} te saqueo
                   </p>
-                  <p>Perdiste <strong className="text-red-400">{latestAttack.losses}</strong> soldados</p>
+                  <p>Perdiste <strong className="text-rose-300">{latestAttack.losses}</strong> soldados</p>
                   {Object.entries(latestAttack.stolenResources).length > 0 && (
-                    <div className="bg-red-900/50 rounded-2xl p-6 mt-6">
-                      <p className="text-4xl mb-4 text-yellow-300">Te robaron:</p>
+                    <div className="mt-3 rounded-2xl border border-rose-300/25 bg-rose-900/30 p-5">
+                      <p className="mb-3 text-xl text-yellow-200 md:text-2xl">Te robaron:</p>
                       {Object.entries(latestAttack.stolenResources).map(([res, amt]: any) => (
                         amt > 0 && (
-                          <p key={res} className="text-3xl">
+                          <p key={res} className="text-lg md:text-xl">
                             - <strong>{amt}</strong> {res.charAt(0).toUpperCase() + res.slice(1)}
                           </p>
                         )
@@ -992,8 +1025,8 @@ const searchBattle = async () => {
                   )}
                 </>
               ) : (
-                <p className="text-6xl text-green-400 font-bold animate-bounce">
-                  ¡RECHAZASTE EL ATAQUE!
+                <p className="animate-bounce text-3xl font-bold text-emerald-300 md:text-4xl">
+                  Rechazaste el ataque
                 </p>
               )}
             </div>
@@ -1009,7 +1042,7 @@ const searchBattle = async () => {
                 localStorage.setItem("seenAttacks", JSON.stringify(Array.from(updatedSeen)));
               }
               }}
-              className="mt-12 px-24 py-8 bg-red-700 hover:bg-red-600 text-white text-5xl font-black rounded-full shadow-2xl transition-all transform hover:scale-110"
+              className="mt-8 rounded-xl bg-rose-600 px-8 py-3 text-lg font-bold text-white shadow-lg transition-all hover:scale-105 hover:bg-rose-500"
               >
               CERRAR
             </button>
