@@ -18,6 +18,8 @@ function createMap() {
   return Array.from({ length: SIZE }, (_, y) =>
     Array.from({ length: SIZE }, (_, x) => {
       const roll = Math.random();
+      // Lugar donde forman los aldeanos y los soldados
+      if (x >= 46 && x <= 54 && y >= 53 && y <= 57) return 'plains';
       // Alrededor de la aldea siempre hay lugar para construir
       if (Math.hypot(x - 50, y - 52) < 12) return roll < 0.05 ? 'tree' : 'plains';
       if (Math.abs(y - 68 - Math.floor(Math.sin(x / 10) * 4)) <= 2) return 'water';
