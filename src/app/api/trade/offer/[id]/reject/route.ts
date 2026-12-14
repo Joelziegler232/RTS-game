@@ -11,7 +11,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
   const offer = await TradeOffer.findById(params.id);
   if (!offer) return NextResponse.json({ error: "Oferta no encontrada" }, { status: 404 });
-  if (offer.toUser.toString() !== token.sub) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (offer.toUser?.toString() !== token.sub) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+
+  if (offer.status !== 'pending') return NextResponse.json({ error: "Esta oferta ya no está disponible" }, { status: 400 });
 
   offer.status = 'rejected';
   await offer.save();
