@@ -1,110 +1,167 @@
-/* Importa los estilos base y utilidades de Tailwind */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Define la fuente Inter */
-
-
-/* Define las variables de color dependiendo del esquema de color */
 :root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
+  --wood-dark: #1c130d;
+  --wood: #3a2618;
+  --parchment: #f0e0bd;
+  --ink: #2b1b10;
+  --gold: #d9a441;
+  --heraldic: #9b2d20;
+  --forest: #4d6b35;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
+@layer base {
+  body {
+    @apply m-0 min-h-screen font-body text-parchment;
+    background: var(--wood-dark) radial-gradient(ellipse at 50% 0%, #4a3120 0%, var(--wood-dark) 70%) fixed;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+  }
+
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select {
+    @apply w-full rounded-md px-3 py-2;
+    color: inherit;
+    background-color: rgba(255, 250, 235, 0.35);
+    border: 1px solid #8a6a43;
+  }
+
+  option {
+    color: var(--ink);
+    background: var(--parchment);
+  }
+
+  ::placeholder {
+    color: currentColor;
+    opacity: 0.65;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
   }
 }
-.cursor-indicator {
-  position: absolute;
-  pointer-events: none;
-}
 
-.custom-shape {
-  position: absolute;
-  width: 5rem; /* 20 * 4 = 80px */
-  height: 5rem; /* 20 * 4 = 80px */
-  background-color: #38a169; /* bg-green-500 */
-  transform: rotate(38deg) skewX(-15deg);
-  z-index: 10;
-  margin-top: 0.75rem; /* mt-3 equivalent */
-}
-
-/* Estilos generales del cuerpo del documento */
-body {
-  font-family: 'Inter', sans-serif;
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))
-    )
-    rgb(var(--background-start-rgb));
-}
-
-/* Estilos de utilidades personalizadas */
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-}
-
-/* Estilos de componentes personalizados */
 @layer components {
-  /* Estilos del icono de la barra lateral */
-  .sidebar-icon {
-    @apply relative flex items-center justify-center h-12 w-24 mt-5 mb-2 mx-auto;
-    @apply hover:bg-gray-400 rounded-3xl hover:rounded-xl;
-    @apply transition-all duration-150 ease-linear cursor-pointer;
-  }
-  
-  /* Estilos del nombre de la barra lateral */
-  .sidebar-name {
-    @apply absolute w-auto p-2 m-2 min-w-max left-14 rounded-md shadow-md;
-    @apply text-white bg-gray-900 text-xs font-bold;
-    @apply transition-all duration-100 scale-0 origin-left;
-  }
-  
-  /* Estilos del requisito mínimo de nivel */
-  .min-lev-req {
-    @apply relative flex items-center justify-center h-12 w-24 mt-5 mb-2 mx-auto;
+  .panel-wood {
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    padding: 8px;
+    background:
+      repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px 46px),
+      linear-gradient(180deg, #4a3120 0%, var(--wood) 100%);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(0, 0, 0, 0.35);
   }
 
-  /* Estilos del detalle mostrado */
-  .show-detail {
-    @apply absolute w-auto p-2 m-2 min-w-max rounded-md shadow-md
-    text-white bg-gray-900 text-xs font-bold;
-  }
-  
-  /* Estilos del menú del ayuntamiento */
-  .ayuntamiento-menu {
-    @apply absolute flex flex-col top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 
-    p-2 m-2 w-[300px] justify-center items-center rounded-md shadow-md text-white bg-gray-900 text-sm font-bold;
+  .surface-parchment {
+    color: var(--ink);
+    border-radius: 6px;
+    background: radial-gradient(ellipse at center, #f7ebcf 0%, var(--parchment) 65%, #dfc896 100%);
+    box-shadow: inset 0 0 14px rgba(110, 70, 25, 0.35);
   }
 
+  .surface-parchment :focus-visible,
+  .app-surface :focus-visible {
+    outline-color: var(--heraldic);
+  }
+
+  .btn-medieval {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 font-bold no-underline;
+    border: 2px solid;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+
+  .btn-medieval:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+
+  .btn-medieval:active:not(:disabled) {
+    transform: translateY(2px);
+  }
+
+  .btn-medieval:disabled {
+    @apply cursor-not-allowed;
+    filter: grayscale(0.8);
+    opacity: 0.65;
+  }
+
+  .btn-primary {
+    color: var(--wood-dark);
+    border-color: #8a5f1b;
+    background: linear-gradient(180deg, #efc268 0%, var(--gold) 100%);
+  }
+
+  .btn-secondary {
+    color: var(--parchment);
+    border-color: #a67b46;
+    background: linear-gradient(180deg, #5a3c27 0%, var(--wood) 100%);
+  }
+
+  .btn-danger {
+    color: #fff;
+    border-color: #5f170e;
+    background: linear-gradient(180deg, #b33a2b 0%, var(--heraldic) 100%);
+  }
+
+  .hud-item {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 text-sm font-bold text-parchment;
+    border: 1px solid #76532f;
+    background: var(--wood-dark);
+  }
+
+  .app-shell {
+    @apply min-h-screen px-4 py-10 md:px-8;
+  }
+
+  .app-link-inline {
+    @apply font-bold text-gold underline underline-offset-4;
+  }
+
 }
 
-.scrollbar-thin::-webkit-scrollbar {
-  width: 8px;
-}
-.scrollbar-thin::-webkit-scrollbar-track {
-  background: #1f2937;
-  border-radius: 4px;
-}
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #ca8a04;
-  border-radius: 4px;
-}
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: #f59e0b;
+@layer utilities {
+  .app-fade-in {
+    animation: appFadeIn 480ms ease-out;
+  }
+
+  .app-slide-up {
+    animation: appSlideUp 420ms ease-out;
+  }
 }
 
-/* PREVIENE QUE EL SCROLL DEL BUZÓN AFECTE AL BODY */
-.prevent-body-scroll {
-  overscroll-behavior-y: contain;
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #a67b46 transparent;
+}
+
+@keyframes appFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes appSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

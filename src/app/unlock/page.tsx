@@ -9,7 +9,7 @@ interface PageProps {
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-black flex items-center justify-center text-white">Cargando...</div>}>
+    <Suspense fallback={<p className="app-shell text-center">Cargando...</p>}>
       <UnlockAccount />
     </Suspense>
   );

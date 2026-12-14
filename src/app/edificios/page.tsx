@@ -1,6 +1,9 @@
 'use client';
+import { lastIncomingAttack } from './utils/battleReports';
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { useSession } from 'next-auth/react';
 import MapBuildings from './components/mapBuildings';
 import CreacionMenu from './components/creacionMenu';
@@ -8,15 +11,14 @@ import Progressbar from './components/progressbar';
 import BuildDrawer from './components/buildDrawer';
 import MessageIcon from './components/MessageIcon';
 import { User } from '../objects/user';
-import Button from '@mui/material/Button';
-import Container from '@mui/material/Container';
+import { Hammer, Map as MapIcon } from 'lucide-react';
+import { MedievalButton } from '@/components/ui-medieval/MedievalButton';
+import { Hud } from './components/Hud';
+import { AttackAlert } from './components/AttackAlert';
 import { Structure } from './utils/StructuresData';
-import Image from 'next/image';
-import styles from './page.module.css';
 import BattleModal from './components/BattleModal';
 import { useMemo, useCallback } from "react";
 import BattleResultModal from './components/BattleResultModal';
-import { motion } from "framer-motion";
 
 
 export default function Home() {
@@ -105,12 +107,10 @@ const totalPopulation = playerVillagers +
 
   // verificar autenticación para la sesión
   useEffect(() => {
-    console.log('Estado de la sesión:', { session, status });
     if (status === 'loading') return;
 
     const timer = setTimeout(() => {
       if (status === 'unauthenticated') {
-        console.log('No autenticado, redirigiendo a /login');
         router.push('/login');
       }
     }, 10000);
@@ -121,11 +121,9 @@ const totalPopulation = playerVillagers +
   // Cargar datos del usuario e instancia 
   useEffect(() => {
     if (!session?.user?.id) {
-      console.log('No hay session.user.id, esperando...');
       return;
     }
 
-    console.log('Cargando datos para userId:', session.user.id);
     
     // función para cargar datos del usuario e instancia
     const fetchUserData = async () => {
@@ -134,42 +132,19 @@ const totalPopulation = playerVillagers +
         if (!userResponse.ok) throw new Error('Error al cargar datos del usuario');
 
         const user = await userResponse.json();
-        console.log('Datos del usuario cargados:', user);
 
         // cargar instancia del usuario llama a GET
         const instanceResponse = await fetch(`/api/user_instance/${session.user.id}`);
 
         if (!instanceResponse.ok) {
           if (instanceResponse.status === 404) {
-            console.log('Instancia no existe. Creando nueva…');
-
-            const newInstance = {
-              userId: session.user.id,
-              buildings: [],
-              resources: [
-                { resource: 'gold', amount: 500 },
-                { resource: 'money', amount: 5000 },
-                { resource: 'food', amount: 200 },
-                { resource: 'lumber', amount: 200 },
-                { resource: 'stone', amount: 50 },
-              ],
-              population: { villagers: 0, maxPopulation: 0 },
-              map: { grid: Array(100).fill(null).map(() => Array(100).fill('plains')) },
-              location: { x: 0, y: 0 },
-              units: [],
-              aumentadores: [],
-              level: 1,
-            };
 
             const createResponse = await fetch(`/api/user_instance/${session.user.id}`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(newInstance),
             });
 
             if (!createResponse.ok) throw new Error('Error al crear instancia');
 
-            console.log('Instancia creada correctamente.');
 
             const retryResponse = await fetch(`/api/user_instance/${session.user.id}`);
             if (!retryResponse.ok) throw new Error('Error al recargar instancia creada');
@@ -232,7 +207,6 @@ const totalPopulation = playerVillagers +
         }
           // aca vemos si la instancia del jugador ya existía
           const instance = await instanceResponse.json();
-          console.log('Datos cargados:', instance);
 
           //cargamos su progreso
           setGameMap(instance.map?.grid);
@@ -251,11 +225,11 @@ const totalPopulation = playerVillagers +
 
           type ResourceItem = { resource: string; amount: number };
 
-          setPlayerGold(Number(instance.resources.find((r: ResourceItem) => r.resource === 'gold')?.amount) || 500);
-          setPlayerMoney(Number(instance.resources.find((r: ResourceItem) => r.resource === 'money')?.amount) || 5000);
-          setPlayerFood(Number(instance.resources.find((r: ResourceItem) => r.resource === 'food')?.amount) || 200);
-          setPlayerLumber(Number(instance.resources.find((r: ResourceItem) => r.resource === 'lumber')?.amount) || 200);
-          setPlayerStone(Number(instance.resources.find((r: ResourceItem) => r.resource === 'stone')?.amount) || 50);
+          setPlayerGold(Number(instance.resources.find((r: ResourceItem) => r.resource === 'gold')?.amount) || 0);
+          setPlayerMoney(Number(instance.resources.find((r: ResourceItem) => r.resource === 'money')?.amount) || 0);
+          setPlayerFood(Number(instance.resources.find((r: ResourceItem) => r.resource === 'food')?.amount) || 0);
+          setPlayerLumber(Number(instance.resources.find((r: ResourceItem) => r.resource === 'lumber')?.amount) || 0);
+          setPlayerStone(Number(instance.resources.find((r: ResourceItem) => r.resource === 'stone')?.amount) || 0);
 
           const villagersFromBackend = instance.population?.villagers || 0;
           setPlayerVillagers(villagersFromBackend);
@@ -282,25 +256,20 @@ const totalPopulation = playerVillagers +
           maxPoblacion: instance.population?.maxPopulation || 0,
         });
         // alerta si fue atacado
-        if (instance.battleReports && instance.battleReports.length > 0) {
-          const ultimoAtaque = instance.battleReports[0];
-          const tiempo = new Date(ultimoAtaque.timestamp).getTime();
-          const haceMenosDe24h = Date.now() - tiempo < 24 * 60 * 60 * 1000;
-
-          if (haceMenosDe24h && !seenAttacks.has(ultimoAtaque._id || ultimoAtaque.timestamp)) {
+        const ultimoAtaque: any = lastIncomingAttack(instance.battleReports, session.user.id);
+        if (ultimoAtaque && !seenAttacks.has(ultimoAtaque._id || ultimoAtaque.timestamp)) {
           setLatestAttack(ultimoAtaque);
           setShowAttackAlert(true);
-        }
         }
 
       } catch (error) {
         console.error('Error al cargar datos del usuario:', error);
-        alert('Error al cargar datos. Recarga la página.');
+        toast.error('No se pudieron cargar tus datos. Recargá la página.');
       }
     };
 
     fetchUserData();
-  }, [session]);
+  }, [session, seenAttacks]);
   
  // ACTUALIZACIÓN AUTOMÁTICA de instancia al crear edificios o unidades
 useEffect(() => {
@@ -335,14 +304,10 @@ useEffect(() => {
         setMarketArray(instance.buildings?.filter((b: any) => b.type === "mercado") || []);
 
         // Cartel de ataque
-       if (instance.battleReports && instance.battleReports.length > 0) {
-        const ultimoAtaque = instance.battleReports[0];
-        const haceMenosDe24h = Date.now() - new Date(ultimoAtaque.timestamp).getTime() < 24 * 60 * 60 * 1000;
-
-        if (haceMenosDe24h && !seenAttacks.has(ultimoAtaque._id || ultimoAtaque.timestamp)) {
+        const ultimoAtaque: any = lastIncomingAttack(instance.battleReports, session.user.id);
+        if (ultimoAtaque && !seenAttacks.has(ultimoAtaque._id || ultimoAtaque.timestamp)) {
           setLatestAttack(ultimoAtaque);
           setShowAttackAlert(true);
-        }
         }
             })
             .catch(err => console.error("Error en refreshOnAction:", err));
@@ -590,7 +555,6 @@ useEffect(() => {
     const enemy = e.detail;
     if (!enemy) return;
 
-    console.log("Enemigo encontrado:", enemy);
     setBattleEnemy(enemy);
     setBattleOpen(true);
      setIsSearching(false);  
@@ -643,6 +607,18 @@ useEffect(() => {
   return () => window.removeEventListener("battleResult", handleBattleResult);
 }, [session?.user?.id, seenAttacks]);
 
+// Notificación rápida de misiones enviadas desde /nearby
+useEffect(() => {
+  const handler = (e: any) => {
+    const summary = e?.detail?.summary;
+    if (!summary) return;
+    toast.success(`Ataques enviados: ${summary.ok}. No pudieron salir: ${summary.failed}.`);
+  };
+
+  window.addEventListener("battleMissionsUpdate", handler);
+  return () => window.removeEventListener("battleMissionsUpdate", handler);
+}, []);
+
 //  SINCRONIZACIÓN CON BACKEND
 useEffect(() => {
   // refreshh
@@ -673,6 +649,7 @@ useEffect(() => {
     setPlayerGold(data.resources?.find((r: any) => r.resource === "gold")?.amount || 0);
     setPlayerLumber(data.resources?.find((r: any) => r.resource === "lumber")?.amount || 0);
     setPlayerStone(data.resources?.find((r: any) => r.resource === "stone")?.amount || 0);
+    setPlayerMoney(data.resources?.find((r: any) => r.resource === "money")?.amount || 0);
     };
 
     window.addEventListener("instanceUpdated", updateFromBackend);
@@ -693,7 +670,7 @@ useEffect(() => {
 }) => {
 
   if (structure === 2 && ayuntamientoArray.length > 0) {
-    alert('Solo puedes construir un ayuntamiento.');
+    toast.error('Solo podés tener un ayuntamiento.');
     handleCloseDrawer();
     setStructure(null);
     setPendingBuildCost(null);
@@ -711,7 +688,7 @@ useEffect(() => {
     setPendingBuildCost(cost);
     handleCloseDrawer();
   } else {
-    alert('No tienes suficientes recursos.');
+    toast.error('No te alcanzan los recursos.');
     setStructure(null);
     setPendingBuildCost(null);
     handleCloseDrawer();
@@ -731,7 +708,7 @@ useEffect(() => {
 const searchBattle = async () => {
   if (isSearching) return;
   if (soldierCount === 0) {
-    alert("Necesitas al menos 1 soldado para buscar batalla");
+    toast.error("Entrená al menos un soldado para buscar batalla.");
     return;
   }
   setIsSearching(true);
@@ -753,18 +730,18 @@ const searchBattle = async () => {
     });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || "Error buscando enemigo");
+      toast.error(data.error || "No se pudo buscar un rival.");
       return;
     }
     if (!data.enemy) {
-      alert("No hay enemigos disponibles en este momento");
+      toast.error("No hay rivales disponibles en este momento.");
       return;
     }
     setBattleEnemy(data.enemy);
     setBattleOpen(true);
   } catch (err) {
     console.error(err);
-    alert("Error de conexión");
+    toast.error("No se pudo conectar con el servidor. Probá de nuevo.");
   } finally {
     setIsSearching(false);
   }
@@ -774,7 +751,7 @@ const searchBattle = async () => {
     router.push('/welcome');
   };
   if (status === 'loading') {
-    return <div className="container mx-auto text-center text-white">Cargando...</div>;
+    return <div className="app-shell text-center ">Cargando...</div>;
   }
 // funcion para el ataque
  const handleAttack = async () => {
@@ -793,7 +770,7 @@ const searchBattle = async () => {
     });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || 'Error al iniciar batalla');
+      toast.error(data.error || 'No se pudo iniciar la batalla.');
       setBattleLoading(false);
       return;
     }
@@ -803,53 +780,41 @@ const searchBattle = async () => {
     setBattleEnemy(null);
   } catch (err) {
     console.error('handleAttack error:', err);
-    alert('Error al atacar.');
+    toast.error('No se pudo completar el ataque. Probá de nuevo.');
   } finally {
     setBattleLoading(false);
   }
 };
 
+  const resources = { lumber: playerLumber, food: playerFood, stone: playerStone, gold: playerGold, money: playerMoney };
+
+  const closeAttackAlert = () => {
+    setShowAttackAlert(false);
+    if (!latestAttack) return;
+    const updatedSeen = new Set(seenAttacks);
+    updatedSeen.add(latestAttack._id || latestAttack.timestamp);
+    setSeenAttacks(updatedSeen);
+    localStorage.setItem("seenAttacks", JSON.stringify(Array.from(updatedSeen)));
+  };
+
   return (
-    <main className={`${styles.main} min-h-screen relative`}>
-
-      {/* PERFIL*/}
-      <div className={styles.profileAvatar} onClick={handleProfileClick}>
-        {session?.user?.profilePicture ? (
-          <Image
-            src={session.user.profilePicture}
-            alt="Foto de perfil"
-            width={40}
-            height={40}
-            className={styles.avatarImage}
-          />
-        ) : (
-          <div className={styles.avatarPlaceholder}>???</div>
-        )}
-      </div>
-
-      {/* RESOURCE BAR
-      // aca se muentra las unidadesss y recursosss */}
-      <div className={styles.resourceBar}>
-      <div className={styles.populationItem}>
-      Población: {totalPopulation}/{playerPopulationCap}
-      </div>
-
-        <div className={styles.levelItem}>
-          Nivel: {playerLevel}
-        </div>
-        
-        <div className={styles.resourceItem}>Soldados: {soldierCount}</div>
-        <div className={styles.resourceItem}>
-          Aldeanos Disponibles: {playerVillagers}
-        </div>
-        {/* el HUD redondea y muentra los recursos de generadoresss en el HUD 5*/ }
-        <div className={styles.resourceItem}>Madera: {Math.floor(playerLumber)}</div>
-        <div className={styles.resourceItem}>Comida: {Math.floor(playerFood)}</div> 
-        <div className={styles.resourceItem}>Piedras: {Math.floor(playerStone)}</div>
-        <div className={styles.resourceItem}>Oro: {Math.floor(playerGold)}</div>
-        <div className={styles.resourceItem}>Dinero: {Math.floor(playerMoney)}</div>
-      </div>
-
+    <main className="relative min-h-[100dvh] overflow-hidden">
+      <Hud
+        name={session?.user?.name || 'Jugador'}
+        picture={session?.user?.profilePicture}
+        level={playerLevel}
+        resources={resources}
+        population={totalPopulation}
+        populationCap={playerPopulationCap}
+        soldiers={soldierCount}
+        freeVillagers={playerVillagers}
+        onProfile={handleProfileClick}
+      />
+      {session?.user?.isGuest && (
+        <p className="hud-item fixed bottom-16 right-3 z-[900] max-w-[calc(100vw-1.5rem)]">
+          Demo de 24 horas · <Link href="/register" className="font-bold text-gold underline">Crear cuenta</Link>
+        </p>
+      )}
 
       {/* MENÚ DE CREACIÓN */}
       {ayuntamientoMenu && (
@@ -883,9 +848,8 @@ const searchBattle = async () => {
           ayuntamiento={ayuntamientoArray[0]!}
           setQuantity={setQuantity}
           userId={session?.user?.id || ''}
-          setPlayerVillagers={setPlayerVillagers}
-          setUnits={setUnits}
-           setPlayerFood={setPlayerFood} 
+          playerFood={playerFood}
+          setPlayerFood={setPlayerFood} 
         />
       )}
 
@@ -927,9 +891,8 @@ const searchBattle = async () => {
         marketArray={marketArray}
         setMarketArray={setMarketArray}
         playerLevel={playerLevel}
-
+        resources={resources}
       />
-      {/* MODAL DE BATALLA*/}
       <BattleModal
         open={battleOpen}
         onClose={() => {
@@ -938,108 +901,44 @@ const searchBattle = async () => {
         }}
         enemy={battleEnemy}
         onAttack={handleAttack}
-        loading={isSearching} 
+        loading={battleLoading || isSearching}
         onSearchAgain={() => {
           setBattleOpen(false);
           setBattleEnemy(null);
-          searchBattle(); 
+          searchBattle();
         }}
       />
 
+      <AttackAlert open={showAttackAlert} attack={latestAttack} onClose={closeAttackAlert} />
 
-      {/* CONSTRUCCIÓN DE EDIFICIOS */}
-      <Container className={`fixed ${styles.uiContainer}`}>
-        <div className={styles.buildButtonWrapper}>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={() => setDrawerOpen(true)}
-          >
-            Construir Edificios
-          </Button>
+      <BattleResultModal
+        open={showResult}
+        report={lastReport}
+        onClose={() => {
+          setShowResult(false);
+          setLastReport(null);
+        }}
+      />
 
-      {/* CARTEL de ataque */}
-      {showAttackAlert && latestAttack && (
-        <div className="fixed inset-0 bg-black/95 z-60 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ scale: 0, rotate: -180 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: "spring", stiffness: 120, damping: 15 }}
-            className="relative bg-gradient-to-b from-red-900 via-black to-red-950 border-8 border-red-600 rounded-3xl p-12 max-w-3xl text-center shadow-2xl"
-          >
-            <h1 className="text-8xl font-black text-red-500 mb-10 drop-shadow-2xl">
-              ¡FUISTE ATACADO!
-            </h1>
+      <BuildDrawer
+        open={drawerOpen}
+        onClose={handleCloseDrawer}
+        onBuild={handleBuild}
+        setStructure={setStructure}
+        playerLevel={playerLevel}
+        ayuntamientoArray={ayuntamientoArray}
+        resources={resources}
+      />
 
-            <div className="space-y-6 text-3xl text-white">
-              {latestAttack.attackerWins ? (
-                <>
-                  <p className="text-5xl text-orange-400 font-bold">
-                    {latestAttack.attackerName || "Un enemigo"} te saqueó
-                  </p>
-                  <p>Perdiste <strong className="text-red-400">{latestAttack.losses}</strong> soldados</p>
-                  {Object.entries(latestAttack.stolenResources).length > 0 && (
-                    <div className="bg-red-900/50 rounded-2xl p-6 mt-6">
-                      <p className="text-4xl mb-4 text-yellow-300">Te robaron:</p>
-                      {Object.entries(latestAttack.stolenResources).map(([res, amt]: any) => (
-                        amt > 0 && (
-                          <p key={res} className="text-3xl">
-                            - <strong>{amt}</strong> {res.charAt(0).toUpperCase() + res.slice(1)}
-                          </p>
-                        )
-                      ))}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="text-6xl text-green-400 font-bold animate-bounce">
-                  ¡RECHAZASTE EL ATAQUE!
-                </p>
-              )}
-            </div>
+      <nav aria-label="Acciones" className="fixed bottom-3 left-3 z-[1000] flex flex-col items-start gap-2 sm:flex-row">
+        <MedievalButton onClick={handleOpenDrawer}>
+          <Hammer aria-hidden className="h-5 w-5" /> Construir
+        </MedievalButton>
+        <MedievalButton variant="secondary" onClick={() => router.push('/nearby')}>
+          <MapIcon aria-hidden className="h-5 w-5" /> Aldeas cercanas
+        </MedievalButton>
+      </nav>
 
-            <button
-            onClick={() => {
-              setShowAttackAlert(false);
-              if (latestAttack) {
-                const attackId = latestAttack._id || latestAttack.timestamp;
-                const updatedSeen = new Set(seenAttacks);
-                updatedSeen.add(attackId);
-                setSeenAttacks(updatedSeen);
-                localStorage.setItem("seenAttacks", JSON.stringify(Array.from(updatedSeen)));
-              }
-              }}
-              className="mt-12 px-24 py-8 bg-red-700 hover:bg-red-600 text-white text-5xl font-black rounded-full shadow-2xl transition-all transform hover:scale-110"
-              >
-              CERRAR
-            </button>
-              </motion.div>
-              </div>
-            )}
-
-          {/* RESULTADO DE BATALLA */}
-          <BattleResultModal
-            open={showResult}
-            report={lastReport}
-            onClose={() => {
-              setShowResult(false);
-              setLastReport(null);
-            }}
-          />
-          
-          {/*edificiosss */}
-          <BuildDrawer
-            open={drawerOpen}
-            onClose={() => setDrawerOpen(false)}
-            onBuild={handleBuild}
-            setStructure={setStructure}
-            playerLevel={playerLevel}
-            ayuntamientoArray={ayuntamientoArray}
-          />
-        </div>
-      </Container>
-
-      {/* ÍCONO DE MENSAJES */}
       <MessageIcon />
     </main>
   );

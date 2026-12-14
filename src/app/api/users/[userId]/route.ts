@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connect } from "@/app/libs/mongodb";
 import User from "@/app/models/user";
+import { getToken } from "next-auth/jwt";
+import { exactName, kindOf } from "@/app/libs/players";
 import { uploadToCloudinary, deleteFromCloudinary } from "@/app/utils/cloudinary";
 
-export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     await connect();
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub || token.sub !== params.userId) {
+      return NextResponse.json({ error: "No tenés permiso" }, { status: 403 });
+    }
 
     const user = await User.findById(params.userId)
       .select("fullname email level obreros profilePicture");
@@ -21,13 +28,22 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     await connect();
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub || token.sub !== params.userId) {
+      return NextResponse.json({ error: "No tenés permiso" }, { status: 403 });
+    }
 
     const user = await User.findById(params.userId);
     if (!user) {
       return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
+    }
+
+    if (kindOf(user) !== 'player') {
+      return NextResponse.json({ error: "En la demo no se puede cambiar el perfil. Creá una cuenta para personalizarlo." }, { status: 403 });
     }
 
     const contentType = request.headers.get("content-type") || "";
@@ -57,7 +73,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
 
         // Verificar que nadie más tenga ese nombre
         const nameExists = await User.findOne({
-          fullname: { $regex: `^${newName}$`, $options: "i" },
+          fullname: exactName(newName),
           _id: { $ne: user._id }
         });
 

@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { connect } from "@/app/libs/mongodb";
 import UserInstance from "@/app/models/instance";
 import User from "@/app/models/user";
+import { getToken } from "next-auth/jwt";
+import { syncUnitsWithSoldiers } from "@/app/libs/army";
+import { canReach, isSoldierCount, kindOf } from "@/app/libs/players";
 
 function calcPower(soldiers: number, level: number) {
   return soldiers * (10 + (level || 1) * 2);
@@ -14,34 +17,23 @@ function calculateNewElo(winnerElo: number, loserElo: number, K = 32) {
   return { winner: newWinnerElo, loser: newLoserElo };
 }
 
-function syncUnitsWithSoldiers(instance: any) {
-  if (!instance.units) instance.units = [];
-
-  const validNonSoldiers = (instance.units || [])
-    .filter((u: any) => u.type !== "soldier")
-    .filter((u: any) => u.id && u.position && typeof u.position.x === "number" && typeof u.position.y === "number");
-
-  const remaining = instance.population?.soldiers || 0;
-  const newSoldiers = [];
-
-  for (let i = 0; i < remaining; i++) {
-    newSoldiers.push({
-      id: `soldier_${Date.now()}_${i}_${Math.random().toString(36).substr(2, 5)}`,
-      type: "soldier",
-      position: { x: 48 + Math.floor(Math.random() * 6), y: 48 + Math.floor(Math.random() * 6) },
-      status: "idle"
-    });
-  }
-
-  instance.units = [...validNonSoldiers, ...newSoldiers];
-}
-
 export async function POST(request: NextRequest) {
   try {
     await connect();
+    
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    }
+    
     const { attackerId, defenderId, troops } = await request.json();
+    
+    // Validar que el atacante es el usuario autenticado
+    if (token.sub !== attackerId) {
+      return NextResponse.json({ error: 'No tenés permiso para atacar desde otra cuenta' }, { status: 403 });
+    }
 
-    if (!attackerId || !defenderId || !troops?.soldiers || troops.soldiers <= 0) {
+    if (!defenderId || defenderId === attackerId || !isSoldierCount(troops?.soldiers)) {
       return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
     }
 
@@ -51,7 +43,7 @@ export async function POST(request: NextRequest) {
       User.findById(attackerId),
     ]);
 
-    if (!attacker || !defender) {
+    if (!attacker || !defender || !canReach(kindOf(attacker), kindOf(defender))) {
       return NextResponse.json({ error: "Jugador no encontrado" }, { status: 404 });
     }
   
@@ -74,7 +66,7 @@ export async function POST(request: NextRequest) {
     const defenderSoldiers = defender.population.soldiers;
 
     if (attackerSoldiersSent === 0) {
-      return NextResponse.json({ error: "No tienes soldados" }, { status: 400 });
+      return NextResponse.json({ error: "No tenés soldados" }, { status: 400 });
     }
 
     const attackerPower = calcPower(attackerSoldiersSent, attacker.level || 1);
@@ -157,7 +149,8 @@ export async function POST(request: NextRequest) {
     defender.markModified('battleReports');
     defender.markModified('resources');
     // guardamos la instancia de ambos jugadores
-    await Promise.all([attacker.save(), defender.save()]);
+    // Los rivales de la demo son compartidos: nunca cambian
+    await Promise.all([attacker.save(), kindOf(defender) !== 'rival' && defender.save()]);
 
     const report = {
       attackerWins,

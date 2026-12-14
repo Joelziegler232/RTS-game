@@ -18,6 +18,7 @@ declare module 'next-auth' {
       email: string;
       name: string;
       profilePicture?: string | null;
+      isGuest?: boolean;
     } & DefaultSession['user'];
   }
 

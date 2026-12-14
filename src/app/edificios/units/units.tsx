@@ -1,6 +1,8 @@
 'use client';
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
+import { createSprite, loadMapTexture } from '../utils/mapSprites';
+import { UNIT_SPRITES } from '../utils/sprites';
 
 interface UnitProps {
   type: string;
@@ -24,26 +26,29 @@ export default function Unit({
   const unitRef = useRef<THREE.Sprite | null>(null);
 
   // Solo pueden estar en plains o grass
-  const validTerrains = ['plains', 'grass'];
+  const validTerrains = useMemo(() => ['plains', 'grass'], []);
 
   // Posiciones ocupadas por edificios
-  const occupiedPositions = new Set<string>();
-  buildings.forEach((b) => {
-    if (b.position?.x != null && b.position?.y != null) {
-      const x = Math.floor(b.position.x);
-      const y = Math.floor(b.position.y);
-      occupiedPositions.add(`${x},${y}`);
-    }
-  });
+  const occupiedPositions = useMemo(() => {
+    const positions = new Set<string>();
+    buildings.forEach((b) => {
+      if (b.position?.x != null && b.position?.y != null) {
+        const x = Math.floor(b.position.x);
+        const y = Math.floor(b.position.y);
+        positions.add(`${x},${y}`);
+      }
+    });
+    return positions;
+  }, [buildings]);
 
-  const isValidSpot = (x: number, y: number): boolean => {
+  const isValidSpot = useCallback((x: number, y: number): boolean => {
     if (y < 0 || y >= gameMap.length || x < 0 || x >= gameMap[0].length) return false;
     if (!validTerrains.includes(gameMap[y][x])) return false;
     if (occupiedPositions.has(`${x},${y}`)) return false;
     return true;
-  };
+  }, [gameMap, occupiedPositions, validTerrains]);
 
-  const findValidPosition = (startX: number, startY: number) => {
+  const findValidPosition = useCallback((startX: number, startY: number) => {
     const sx = Math.round(startX);
     const sy = Math.round(startY);
 
@@ -78,37 +83,30 @@ export default function Unit({
 
     // Último recurso
     return { x: Math.floor(mapWidth / 2), y: Math.floor(mapHeight / 2) };
-  };
+  }, [gameMap, isValidSpot, mapHeight, mapWidth]);
 
   useEffect(() => {
     if (!initialPosition || !gameMap || gameMap.length === 0) return;
 
     const { x, y } = findValidPosition(initialPosition.x, initialPosition.y);
 
-    const texturePath = type === 'soldier' ? '/soldado.png' : '/aldeana.png';
-    const loader = new THREE.TextureLoader();
+    let cancelled = false;
+    const url = type === 'soldier' ? UNIT_SPRITES.soldier : UNIT_SPRITES.villager;
 
-    loader.load(
-      texturePath,
-      (texture) => {
-        const material = new THREE.SpriteMaterial({ map: texture });
-        const sprite = new THREE.Sprite(material);
-
-        sprite.position.set(
-          x - mapWidth / 2 + 0.5,
-          0.5,
-          y - mapHeight / 2 + 0.5
-        );
-
-        sprite.scale.set(1, 1, 1);
+    loadMapTexture(url)
+      .then((texture) => {
+        if (cancelled) {
+          texture.dispose();
+          return;
+        }
+        const sprite = createSprite(texture, x, y, 0.8);
         scene.add(sprite);
         unitRef.current = sprite;
-      },
-      undefined,
-      (err) => console.error('Error cargando textura de unidad:', err)
-    );
+      })
+      .catch((err) => console.error('Error cargando textura de unidad:', err));
 
     return () => {
+      cancelled = true;
       if (unitRef.current) {
         scene.remove(unitRef.current);
         unitRef.current.material?.map?.dispose();
@@ -116,7 +114,7 @@ export default function Unit({
         unitRef.current = null;
       }
     };
-  }, [scene, mapWidth, mapHeight, initialPosition, type, gameMap, buildings]);
+  }, [scene, mapWidth, mapHeight, initialPosition, type, gameMap, buildings, findValidPosition]);
 
   return null;
 }

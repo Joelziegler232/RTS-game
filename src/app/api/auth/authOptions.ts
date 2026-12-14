@@ -4,6 +4,8 @@ import { connect } from '@/app/libs/mongodb';
 import UserModel from '@/app/models/user';
 import bcrypt from 'bcryptjs';
 import { JWT } from 'next-auth/jwt';
+import { createGuest } from '@/app/libs/guests';
+import { kindOf } from '@/app/libs/players';
 
 interface ExtendedJWT extends JWT {
   user?: {
@@ -29,14 +31,14 @@ export const authOptions: NextAuthOptions = {
         }
 
         await connect();
-        const user = await UserModel.findOne({ email: credentials.email })
+        const user = await UserModel.findOne({ email: String(credentials.email) })
           .select('+password +failedLoginAttempts +isLocked');
 
-        if (!user) throw new Error('Email o contraseña inválidos');
+        if (!user || kindOf(user) !== 'player') throw new Error('Email o contraseña inválidos');
         if (user.isLocked) throw new Error('Tu cuenta está bloqueada');
 
         // verifica la contraseña comparandola con el hash almacenado
-        const isValid = await bcrypt.compare(credentials.password, user.password);
+        const isValid = await bcrypt.compare(String(credentials.password), user.password);
         if (!isValid) {
           user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
           // bloquea al usuario despues de 3 intentos fallidos
@@ -56,6 +58,17 @@ export const authOptions: NextAuthOptions = {
         };
       },
     }),
+    CredentialsProvider({
+      id: 'guest',
+      name: 'Demo',
+      credentials: {},
+      async authorize(_credentials, request) {
+        await connect();
+        const address = String(request.headers?.['x-forwarded-for'] ?? 'local').split(',')[0].trim();
+        const guest = await createGuest(address);
+        return { id: guest._id.toString(), email: guest.email, name: guest.fullname, profilePicture: null };
+      },
+    }),
   ],
 
   callbacks: {
@@ -67,15 +80,16 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }: { session: Session; token: ExtendedJWT }) {
       if (token.user) {
         await connect();
-        const freshUser = await UserModel.findById(token.user.id).select('fullname email profilePicture');
-        if (freshUser) {
-          session.user = {
-            id: token.user.id,
-            email: freshUser.email,
-            name: freshUser.fullname,
-            profilePicture: freshUser.profilePicture,
-          };
-        }
+        const freshUser = await UserModel.findById(token.user.id).select('fullname email profilePicture kind');
+        // Cuenta borrada, por ejemplo una demo vencida: deja de haber sesión
+        if (!freshUser) return {} as Session;
+        session.user = {
+          id: token.user.id,
+          email: freshUser.email,
+          name: freshUser.fullname,
+          profilePicture: freshUser.profilePicture,
+          isGuest: kindOf(freshUser) === 'guest',
+        };
       }
       return session;
     },

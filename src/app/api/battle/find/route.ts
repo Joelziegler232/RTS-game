@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connect } from "@/app/libs/mongodb";
 import UserInstance from "@/app/models/instance";
 import User from "@/app/models/user";
+import { getToken } from "next-auth/jwt";
+import { kindOf, reachableBy } from "@/app/libs/players";
 
 const ELO_RANGE = 300;
 
@@ -9,23 +11,33 @@ export async function POST(request: NextRequest) {
   try {
     await connect();
 
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    }
+
     const { userId } = await request.json();
+    
+    // Validar que el usuario intenta buscar batalla para sí mismo
+    if (token.sub !== userId) {
+      return NextResponse.json({ error: 'No tenés permiso' }, { status: 403 });
+    }
     const lastEnemyId = request.headers.get("x-last-enemy-id");
 
     if (!userId) {
-      return NextResponse.json({ error: "Missing userId" }, { status: 400 });
+      return NextResponse.json({ error: "Falta el jugador" }, { status: 400 });
     }
 
     const player = await UserInstance.findOne({ userId });
     if (!player) {
-      return NextResponse.json({ error: "Player not found" }, { status: 404 });
+      return NextResponse.json({ error: "Jugador no encontrado" }, { status: 404 });
     }
 
     const playerElo = player.elo || 1200;
     const playerSoldiers = player.population?.soldiers || 0;
 
     if (playerSoldiers <= 0) {
-      return NextResponse.json({ error: "No tienes soldados" }, { status: 400 });
+      return NextResponse.json({ error: "No tenés soldados" }, { status: 400 });
     }
 
    const excludeIds = [userId];
@@ -35,7 +47,8 @@ if (lastEnemyId) {
 }
 
 const query: any = {
-  userId: { $nin: excludeIds },   
+  userId: { $nin: excludeIds },
+  kind: reachableBy(kindOf(player)),
   "population.soldiers": { $gt: 0 },
   elo: {
     $gte: playerElo - ELO_RANGE,

@@ -5,19 +5,32 @@ import User from '@/app/models/user';
 import { generateMap } from '../../mapController';
 import { structuresForBackend } from '@/app/edificios/utils/StructuresData';
 import { v4 as uuidv4 } from 'uuid';
+import { getToken } from 'next-auth/jwt';
+import { spendResources } from '@/app/libs/resources';
+import { isAmount, isResource, kindOf } from '@/app/libs/players';
+import { RESOURCE_LABELS, type ResourceKey } from '@/lib/resources';
 
+const namesOf = (keys: string[]) => keys.map((key) => RESOURCE_LABELS[key as ResourceKey].toLowerCase()).join(', ');
 
 // ============================================================
 // GET → Obtiene la instancia completa del jugador
 // ============================================================
 //mapsss 3
-export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     await connect();
+    
+    // Validar autorización
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub || token.sub !== params.userId) {
+      return NextResponse.json({ error: 'No autenticado o sin permiso' }, { status: 403 });
+    }
+    
     const instance = await UserInstance.findOne({ userId: params.userId });
 
     if (!instance) {
-      return NextResponse.json({ error: 'Instancia no encontrada' }, { status: 404 });
+      return NextResponse.json({ error: 'Aldea no encontrada' }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -34,28 +47,39 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
 // ============================================================
 // POST → Crea una nueva instancia (solo la primera vez)
 // ============================================================
-export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     await connect();
-    const body = await request.json();
+    
+    // Validar autorización
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub || token.sub !== params.userId) {
+      return NextResponse.json({ error: 'No autenticado o sin permiso' }, { status: 403 });
+    }
+    
+    const user = await User.findById(params.userId);
+    if (!user || kindOf(user) !== 'player') {
+      return NextResponse.json({ error: 'No podés crear una aldea con esta cuenta' }, { status: 403 });
+    }
 
     // Evitar crear dos veces
     const exists = await UserInstance.findOne({ userId: params.userId });
     if (exists) {
-      return NextResponse.json({ error: 'Instancia ya existe' }, { status: 400 });
+      return NextResponse.json({ error: 'La aldea ya existe' }, { status: 400 });
     }
 
     const newInstance = new UserInstance({
       userId: params.userId,
       buildings: [],
-      resources: body.resources || [
+      resources: [
         { resource: 'gold', amount: 500 },
         { resource: 'money', amount: 5000 },
         { resource: 'food', amount: 200 },
         { resource: 'lumber', amount: 200 },
         { resource: 'stone', amount: 50 },
       ],
-      population: body.population || { villagers: 0, maxPopulation: 0 },
+      population: { villagers: 0, maxPopulation: 0 },
       // 
       map: { 
       grid: generateMap(100), 
@@ -81,15 +105,23 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
 // ============================================================
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { userId: string } }
+  props: { params: Promise<{ userId: string }> }
 ) {
+  const params = await props.params;
   try {
     await connect();
+    
+    // Validar autorización
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub || token.sub !== params.userId) {
+      return NextResponse.json({ error: 'No autenticado o sin permiso' }, { status: 403 });
+    }
+    
     const body = await request.json();
 
     const instance = await UserInstance.findOne({ userId: params.userId });
     if (!instance) {
-      return NextResponse.json({ error: 'Instancia no encontrada' }, { status: 404 });
+      return NextResponse.json({ error: 'Aldea no encontrada' }, { status: 404 });
     }
 
     // Inicializar population de forma segura
@@ -104,6 +136,21 @@ export async function PATCH(
     const update: any = {};
     const arrayFilters: any[] = [];
 
+    // 0) RECURSOS PRODUCIDOS: van primero para que los costos se descuenten de lo actual
+    if (body.resources) {
+      const sent = body.resources;
+      if (!Array.isArray(sent) || !sent.every((r: any) => isResource(r?.resource) && isAmount(r.amount))) {
+        return NextResponse.json({ error: 'Recursos inválidos' }, { status: 400 });
+      }
+      const { resources: current } = spendResources(instance.resources || [], {});
+      for (const { resource, amount } of sent) {
+        const found = current.find((r) => r.resource === resource);
+        if (found) found.amount = amount;
+      }
+      instance.resources = current as any;
+      update.$set = { resources: current };
+    }
+
     // 1) CONSTRUIR EDIFICIOSSS 5
     if (body.building) { // recibe el patch de edificiosss
       const structure = structuresForBackend.find((s) => s.type === body.building.type);
@@ -114,10 +161,9 @@ export async function PATCH(
         return NextResponse.json({ error: 'Ya existe un ayuntamiento' }, { status: 400 });
 
       // Descontar recursos del costo 7
-      const newResources = (instance.resources || []).map((r: any) => ({ ...r }));
-      for (const [res, cost] of Object.entries(structure.cost)) {
-        const found = newResources.find((x: any) => x.resource === res);
-        if (found) found.amount -= Number(cost);
+      const { resources: newResources, missing } = spendResources(instance.resources || [], structure.cost);
+      if (missing.length > 0) {
+        return NextResponse.json({ error: `No te alcanza para construir. Falta: ${namesOf(missing)}.` }, { status: 400 });
       }
       update.$set = { ...(update.$set || {}), resources: newResources };
       instance.resources = newResources;
@@ -132,16 +178,6 @@ export async function PATCH(
         update.$set = { ...(update.$set || {}), 'population.maxPopulation': newMaxPop };
         if (instance.population) instance.population.maxPopulation = newMaxPop;
       }
-    }
-
-    // 2) ACTUALIZAR RECURSOS MANUALMENTE
-    if (body.resources) {
-      const newResources = [...instance.resources];
-      for (const r of body.resources) {
-        const found = newResources.find((x) => x.resource === r.resource);
-        if (found) found.amount = Number(r.amount);
-      }
-      update.$set = { ...update.$set, resources: newResources };
     }
 
     // 3) CREAR UNIDADES (aldeanos, unidadesss)
@@ -184,10 +220,10 @@ export async function PATCH(
     if (body.assignVillager) {
       const { id } = body.assignVillager;
       const building = instance.buildings.find((b: any) => b.id === id);
-      if (!building) return NextResponse.json({ error: 'Building not found' }, { status: 400 });
+      if (!building) return NextResponse.json({ error: 'Edificio no encontrado' }, { status: 400 });
       if ((building.obreros || 0) >= (building.maxObreros || 999))
-        return NextResponse.json({ error: 'Max workers reached' }, { status: 400 });
-      if (pop.villagers <= 0) return NextResponse.json({ error: 'No villagers available' }, { status: 400 });
+        return NextResponse.json({ error: 'No entran más aldeanos en este edificio' }, { status: 400 });
+      if (pop.villagers <= 0) return NextResponse.json({ error: 'No hay aldeanos libres' }, { status: 400 });
 
       arrayFilters.push({ 'elem.id': id });
       update.$inc = { ...(update.$inc || {}), 'buildings.$[elem].obreros': 1, 'population.villagers': -1 };
@@ -197,11 +233,44 @@ export async function PATCH(
     if (body.removeVillagerFromBuilding) {
       const { id } = body.removeVillagerFromBuilding;
       const building = instance.buildings.find((b: any) => b.id === id);
-      if (!building) return NextResponse.json({ error: 'Building not found' }, { status: 400 });
-      if ((building.obreros || 0) <= 0) return NextResponse.json({ error: 'No villagers assigned' }, { status: 400 });
+      if (!building) return NextResponse.json({ error: 'Edificio no encontrado' }, { status: 400 });
+      if ((building.obreros || 0) <= 0) return NextResponse.json({ error: 'No hay aldeanos asignados' }, { status: 400 });
 
       arrayFilters.push({ 'elem.id': id });
       update.$inc = { ...(update.$inc || {}), 'buildings.$[elem].obreros': -1, 'population.villagers': 1 };
+    }
+
+    // 7.1) MEJORAR CAPACIDAD/PRODUCCION DE EXTRACCION (HU4)
+    if (body.upgradeExtractionBuilding) {
+      const { id } = body.upgradeExtractionBuilding;
+      const building = instance.buildings.find((b: any) => b.id === id);
+
+      if (!building) {
+        return NextResponse.json({ error: 'Edificio no encontrado' }, { status: 400 });
+      }
+
+      if (!['lumber', 'gold_mine', 'stone_mine', 'mill'].includes(building.type)) {
+        return NextResponse.json({ error: 'Este edificio no se puede mejorar' }, { status: 400 });
+      }
+
+      const upgradeCost = { money: 200, stone: 40, lumber: 60 };
+      const { resources: workingResources, missing } = spendResources(instance.resources || [], upgradeCost);
+      if (missing.length > 0) {
+        return NextResponse.json({ error: `No te alcanza para mejorar. Falta: ${namesOf(missing)}.` }, { status: 400 });
+      }
+
+      const nextCapacity = Math.min((building.maxCapacity || 200) + 150, 2000);
+      const nextProd = Math.round((building.produccion_hora || 0) * 1.15);
+
+      arrayFilters.push({ 'elem.id': id });
+      update.$set = {
+        ...(update.$set || {}),
+        resources: workingResources,
+        'buildings.$[elem].maxCapacity': nextCapacity,
+        'buildings.$[elem].produccion_hora': nextProd,
+      };
+
+      instance.resources = workingResources;
     }
 
     // 8) ENTRENAR SOLDADOSSS EN CUARTEL
@@ -265,7 +334,7 @@ export async function PATCH(
     // devuelve la instancia actualizada 
     const updatedInstance = await UserInstance.findOne({ userId: params.userId });
     if (!updatedInstance) {
-      return NextResponse.json({ error: 'Instancia no encontrada después de update' }, { status: 404 });
+      return NextResponse.json({ error: 'Aldea no encontrada' }, { status: 404 });
     }
 
     return NextResponse.json(updatedInstance);

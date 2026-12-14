@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     const { token } = await request.json();
 
     // Validar que el token venga en la solicitud
-    if (!token) {
+    if (typeof token !== 'string' || !token) {
       return NextResponse.json(
         { error: "Token es obligatorio" },
         { status: 400 }
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     // Si no existe o ya expiró
     if (!user) {
       return NextResponse.json(
-        { error: "Token inválido o expirado" },
+        { error: "El enlace no sirve o ya venció. Pedí uno nuevo." },
         { status: 400 }
       );
     }

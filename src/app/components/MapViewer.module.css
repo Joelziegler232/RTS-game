@@ -1,0 +1,55 @@
+.mapGrid {
+  display: grid;
+  grid-template-columns: repeat(100, 8px);
+  gap: 1px;
+  background-color: #1f2b2a;
+}
+
+.mapCell {
+  width: 8px;
+  height: 8px;
+}
+
+.water {
+  background-color: #1e40af;
+}
+
+.sand {
+  background-color: #fde047;
+}
+
+.plains {
+  background-color: #86efac;
+}
+
+.forest {
+  background-color: #166534;
+}
+
+.mountain {
+  background-color: #6b7280;
+}
+
+.tree {
+  background-color: #22c55e;
+}
+
+.palm {
+  background-color: #84cc16;
+}
+
+.gold {
+  background-color: #fbbf24;
+}
+
+.stone {
+  background-color: #94a3b8;
+}
+
+.berry {
+  background-color: #ec4899;
+}
+
+.unknown {
+  background-color: #000000;
+}
