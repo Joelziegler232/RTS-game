@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { useSession } from 'next-auth/react';
 import MapBuildings from './components/mapBuildings';
 import CreacionMenu from './components/creacionMenu';
@@ -106,12 +107,10 @@ const totalPopulation = playerVillagers +
 
   // verificar autenticación para la sesión
   useEffect(() => {
-    console.log('Estado de la sesión:', { session, status });
     if (status === 'loading') return;
 
     const timer = setTimeout(() => {
       if (status === 'unauthenticated') {
-        console.log('No autenticado, redirigiendo a /login');
         router.push('/login');
       }
     }, 10000);
@@ -122,11 +121,9 @@ const totalPopulation = playerVillagers +
   // Cargar datos del usuario e instancia 
   useEffect(() => {
     if (!session?.user?.id) {
-      console.log('No hay session.user.id, esperando...');
       return;
     }
 
-    console.log('Cargando datos para userId:', session.user.id);
     
     // función para cargar datos del usuario e instancia
     const fetchUserData = async () => {
@@ -135,14 +132,12 @@ const totalPopulation = playerVillagers +
         if (!userResponse.ok) throw new Error('Error al cargar datos del usuario');
 
         const user = await userResponse.json();
-        console.log('Datos del usuario cargados:', user);
 
         // cargar instancia del usuario llama a GET
         const instanceResponse = await fetch(`/api/user_instance/${session.user.id}`);
 
         if (!instanceResponse.ok) {
           if (instanceResponse.status === 404) {
-            console.log('Instancia no existe. Creando nueva…');
 
             const newInstance = {
               userId: session.user.id,
@@ -170,7 +165,6 @@ const totalPopulation = playerVillagers +
 
             if (!createResponse.ok) throw new Error('Error al crear instancia');
 
-            console.log('Instancia creada correctamente.');
 
             const retryResponse = await fetch(`/api/user_instance/${session.user.id}`);
             if (!retryResponse.ok) throw new Error('Error al recargar instancia creada');
@@ -233,7 +227,6 @@ const totalPopulation = playerVillagers +
         }
           // aca vemos si la instancia del jugador ya existía
           const instance = await instanceResponse.json();
-          console.log('Datos cargados:', instance);
 
           //cargamos su progreso
           setGameMap(instance.map?.grid);
@@ -296,7 +289,7 @@ const totalPopulation = playerVillagers +
 
       } catch (error) {
         console.error('Error al cargar datos del usuario:', error);
-        alert('Error al cargar datos. Recarga la página.');
+        toast.error('No se pudieron cargar tus datos. Recargá la página.');
       }
     };
 
@@ -591,7 +584,6 @@ useEffect(() => {
     const enemy = e.detail;
     if (!enemy) return;
 
-    console.log("Enemigo encontrado:", enemy);
     setBattleEnemy(enemy);
     setBattleOpen(true);
      setIsSearching(false);  
@@ -707,7 +699,7 @@ useEffect(() => {
 }) => {
 
   if (structure === 2 && ayuntamientoArray.length > 0) {
-    alert('Solo puedes construir un ayuntamiento.');
+    toast.error('Solo podés tener un ayuntamiento.');
     handleCloseDrawer();
     setStructure(null);
     setPendingBuildCost(null);
@@ -725,7 +717,7 @@ useEffect(() => {
     setPendingBuildCost(cost);
     handleCloseDrawer();
   } else {
-    alert('No tienes suficientes recursos.');
+    toast.error('No te alcanzan los recursos.');
     setStructure(null);
     setPendingBuildCost(null);
     handleCloseDrawer();
@@ -745,7 +737,7 @@ useEffect(() => {
 const searchBattle = async () => {
   if (isSearching) return;
   if (soldierCount === 0) {
-    alert("Necesitas al menos 1 soldado para buscar batalla");
+    toast.error("Entrená al menos un soldado para buscar batalla.");
     return;
   }
   setIsSearching(true);
@@ -767,18 +759,18 @@ const searchBattle = async () => {
     });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || "Error buscando enemigo");
+      toast.error(data.error || "No se pudo buscar un rival.");
       return;
     }
     if (!data.enemy) {
-      alert("No hay enemigos disponibles en este momento");
+      toast.error("No hay rivales disponibles en este momento.");
       return;
     }
     setBattleEnemy(data.enemy);
     setBattleOpen(true);
   } catch (err) {
     console.error(err);
-    alert("Error de conexión");
+    toast.error("No se pudo conectar con el servidor. Probá de nuevo.");
   } finally {
     setIsSearching(false);
   }
@@ -807,7 +799,7 @@ const searchBattle = async () => {
     });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || 'Error al iniciar batalla');
+      toast.error(data.error || 'No se pudo iniciar la batalla.');
       setBattleLoading(false);
       return;
     }
@@ -817,7 +809,7 @@ const searchBattle = async () => {
     setBattleEnemy(null);
   } catch (err) {
     console.error('handleAttack error:', err);
-    alert('Error al atacar.');
+    toast.error('No se pudo completar el ataque. Probá de nuevo.');
   } finally {
     setBattleLoading(false);
   }

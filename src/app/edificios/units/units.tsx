@@ -1,6 +1,8 @@
 'use client';
 import { useRef, useEffect, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
+import { createSprite, loadMapTexture } from '../utils/mapSprites';
+import { UNIT_SPRITES } from '../utils/sprites';
 
 interface UnitProps {
   type: string;
@@ -88,30 +90,23 @@ export default function Unit({
 
     const { x, y } = findValidPosition(initialPosition.x, initialPosition.y);
 
-    const texturePath = type === 'soldier' ? '/soldado.png' : '/aldeana.png';
-    const loader = new THREE.TextureLoader();
+    let cancelled = false;
+    const url = type === 'soldier' ? UNIT_SPRITES.soldier : UNIT_SPRITES.villager;
 
-    loader.load(
-      texturePath,
-      (texture) => {
-        const material = new THREE.SpriteMaterial({ map: texture });
-        const sprite = new THREE.Sprite(material);
-
-        sprite.position.set(
-          x - mapWidth / 2 + 0.5,
-          0.5,
-          y - mapHeight / 2 + 0.5
-        );
-
-        sprite.scale.set(1, 1, 1);
+    loadMapTexture(url)
+      .then((texture) => {
+        if (cancelled) {
+          texture.dispose();
+          return;
+        }
+        const sprite = createSprite(texture, x, y, 0.8);
         scene.add(sprite);
         unitRef.current = sprite;
-      },
-      undefined,
-      (err) => console.error('Error cargando textura de unidad:', err)
-    );
+      })
+      .catch((err) => console.error('Error cargando textura de unidad:', err));
 
     return () => {
+      cancelled = true;
       if (unitRef.current) {
         scene.remove(unitRef.current);
         unitRef.current.material?.map?.dispose();
