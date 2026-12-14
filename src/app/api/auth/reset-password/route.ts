@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
 
     const { token, password } = await request.json();
 
-    if (!token || !password) {
+    if (typeof token !== 'string' || typeof password !== 'string' || !token || !password) {
       return NextResponse.json(
         { error: "Token y contraseña son obligatorios" },
         { status: 400 }

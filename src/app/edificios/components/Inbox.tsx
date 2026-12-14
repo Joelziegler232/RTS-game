@@ -6,6 +6,9 @@ import { MedievalButton } from '@/components/ui-medieval/MedievalButton';
 import { useSession } from 'next-auth/react';
 import { getMessages, sendMessage } from '../utils/msgServices';
 import Image from 'next/image';
+import Link from 'next/link';
+import { Notice } from '@/components/ui-medieval/Notice';
+import { describeResources } from '@/lib/resources';
 
 // Componente que muestra cada mensaje individual
 const MessageItem = ({ sender, senderPicture, content, timestamp, messageType, resourceAttachments }: any) => {
@@ -46,7 +49,7 @@ const MessageItem = ({ sender, senderPicture, content, timestamp, messageType, r
           <div className="mt-2 flex flex-wrap gap-1">
             {resourceAttachments.map((r: any, idx: number) => (
               <span key={`${r.resource}-${idx}`} className="rounded bg-forest px-2 py-1 text-xs font-bold text-white">
-                {r.resource}: {r.amount}
+                {describeResources({ [r.resource]: r.amount })}
               </span>
             ))}
           </div>
@@ -64,10 +67,12 @@ const Inbox = () => {
   const [isPrivate, setIsPrivate] = useState(false);
   const [attachResource, setAttachResource] = useState<'gold' | 'food' | 'lumber' | 'stone' | 'money'>('gold');
   const [attachAmount, setAttachAmount] = useState<number>(0);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const fetch = async () => {
-      const data = await getMessages();
+      const data = await getMessages().catch(() => null);
+      if (!data) return; // se reintenta en el próximo refresco
       // actualiza la lista de mensajes y muestra en el buzón
       // messajesss 3
       setMessages(data);
@@ -85,11 +90,17 @@ const Inbox = () => {
 
     const attachments = attachAmount > 0 ? [{ resource: attachResource, amount: attachAmount }] : [];
 
-    await sendMessage(session.user.id as string, newMessage, {
-      messageType: isPrivate ? 'private' : 'global',
-      toUsername: isPrivate ? toUsername.trim() : undefined,
-      resourceAttachments: attachments,
-    });
+    setError('');
+    try {
+      await sendMessage(session.user.id as string, newMessage, {
+        messageType: isPrivate ? 'private' : 'global',
+        toUsername: isPrivate ? toUsername.trim() : undefined,
+        resourceAttachments: attachments,
+      });
+    } catch (err) {
+      setError((err as Error).message);
+      return;
+    }
 
     setNewMessage('');
     setAttachAmount(0);
@@ -146,7 +157,13 @@ const Inbox = () => {
 
       {/* Pie para escribir y enviar mensajes */}
       <CardFooter className="border-t border-[#b08a55] p-3">
+        {session?.user?.isGuest ? (
+          <p className="w-full text-center">
+            En la demo podés leer mensajes. Para escribir necesitás una cuenta. <Link href="/register" className="font-bold text-heraldic underline">Crear cuenta</Link>
+          </p>
+        ) : (
         <div className="w-full space-y-2">
+          {error && <Notice type="error">{error}</Notice>}
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-1 text-sm">
               <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
@@ -198,6 +215,7 @@ const Inbox = () => {
             </MedievalButton>
           </div>
         </div>
+        )}
       </CardFooter>
     </Card>
   );

@@ -4,6 +4,7 @@ import TradeOffer from "@/app/models/tradeOffer";
 import User from "@/app/models/user";
 import UserInstance from "@/app/models/instance";
 import { getToken } from "next-auth/jwt";
+import { exactName, kindOf, parseAmounts, reachableBy } from "@/app/libs/players";
 
 export async function POST(req: NextRequest) {
   await connect();
@@ -15,11 +16,23 @@ export async function POST(req: NextRequest) {
   
   const { toUsername, offer, request, openOrder } = await req.json();
 
+  const fromResources = parseAmounts(offer);
+  const toResources = parseAmounts(request);
+  if (!fromResources || !toResources) {
+    return NextResponse.json({ error: "Elegí qué ofrecés y qué pedís, con cantidades válidas" }, { status: 400 });
+  }
+
+  const fromInstance = await UserInstance.findOne({ userId: token.sub });
+  if (!fromInstance) {
+    return NextResponse.json({ error: "Aldea no encontrada" }, { status: 404 });
+  }
+  const fromKind = kindOf(fromInstance);
+
   let toUser: any = null;
   if (!openOrder) {
-    toUser = await User.findOne({ fullname: new RegExp(`^${toUsername}$`, 'i') });
+    toUser = await User.findOne({ fullname: exactName(toUsername), kind: reachableBy(fromKind) });
     if (!toUser) {
-      return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
+      return NextResponse.json({ error: "No encontramos a ese jugador" }, { status: 404 });
     }
 
     if (toUser._id.toString() === token.sub) {
@@ -27,10 +40,9 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const fromInstance = await UserInstance.findOne({ userId: token.sub });
   const toInstance = toUser ? await UserInstance.findOne({ userId: toUser._id }) : null;
 
-  const fromLocation = fromInstance?.location || { x: 0, y: 0 };
+  const fromLocation = fromInstance.location || { x: 0, y: 0 };
   const toLocation = toInstance?.location || null;
   const distance = toLocation
     ? Math.sqrt(
@@ -42,15 +54,16 @@ export async function POST(req: NextRequest) {
   const estimatedSeconds = distance !== null ? Math.max(30, Math.round(distance * 2)) : null;
 
   const newOffer = new TradeOffer({
-    fromUser: token.sub,                         
+    fromUser: token.sub,
+    fromKind,
     toUser: toUser?._id || null,
     fromUserLocation: fromLocation,
     toUserLocation: toLocation,
     distance: distance !== null ? Math.round(distance) : null,
     estimated_arrival_seconds: estimatedSeconds,
     estimated_arrival_timestamp: estimatedSeconds ? new Date(Date.now() + estimatedSeconds * 1000) : null,
-    fromResources: new Map(Object.entries(offer)),    
-    toResources: new Map(Object.entries(request)),    
+    fromResources,
+    toResources,
   });
 
   await newOffer.save();

@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     const { token } = await request.json();
 
     // Validar que el token venga en la solicitud
-    if (!token) {
+    if (typeof token !== 'string' || !token) {
       return NextResponse.json(
         { error: "Token es obligatorio" },
         { status: 400 }

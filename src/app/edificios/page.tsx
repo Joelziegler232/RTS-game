@@ -1,4 +1,6 @@
 'use client';
+import { lastIncomingAttack } from './utils/battleReports';
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
@@ -274,15 +276,10 @@ const totalPopulation = playerVillagers +
           maxPoblacion: instance.population?.maxPopulation || 0,
         });
         // alerta si fue atacado
-        if (instance.battleReports && instance.battleReports.length > 0) {
-          const ultimoAtaque = instance.battleReports[0];
-          const tiempo = new Date(ultimoAtaque.timestamp).getTime();
-          const haceMenosDe24h = Date.now() - tiempo < 24 * 60 * 60 * 1000;
-
-          if (haceMenosDe24h && !seenAttacks.has(ultimoAtaque._id || ultimoAtaque.timestamp)) {
+        const ultimoAtaque: any = lastIncomingAttack(instance.battleReports, session.user.id);
+        if (ultimoAtaque && !seenAttacks.has(ultimoAtaque._id || ultimoAtaque.timestamp)) {
           setLatestAttack(ultimoAtaque);
           setShowAttackAlert(true);
-        }
         }
 
       } catch (error) {
@@ -327,14 +324,10 @@ useEffect(() => {
         setMarketArray(instance.buildings?.filter((b: any) => b.type === "mercado") || []);
 
         // Cartel de ataque
-       if (instance.battleReports && instance.battleReports.length > 0) {
-        const ultimoAtaque = instance.battleReports[0];
-        const haceMenosDe24h = Date.now() - new Date(ultimoAtaque.timestamp).getTime() < 24 * 60 * 60 * 1000;
-
-        if (haceMenosDe24h && !seenAttacks.has(ultimoAtaque._id || ultimoAtaque.timestamp)) {
+        const ultimoAtaque: any = lastIncomingAttack(instance.battleReports, session.user.id);
+        if (ultimoAtaque && !seenAttacks.has(ultimoAtaque._id || ultimoAtaque.timestamp)) {
           setLatestAttack(ultimoAtaque);
           setShowAttackAlert(true);
-        }
         }
             })
             .catch(err => console.error("Error en refreshOnAction:", err));
@@ -837,6 +830,11 @@ const searchBattle = async () => {
         freeVillagers={playerVillagers}
         onProfile={handleProfileClick}
       />
+      {session?.user?.isGuest && (
+        <p className="hud-item fixed bottom-16 right-3 z-[900] max-w-[calc(100vw-1.5rem)]">
+          Demo de 24 horas · <Link href="/register" className="font-bold text-gold underline">Crear cuenta</Link>
+        </p>
+      )}
 
       {/* MENÚ DE CREACIÓN */}
       {ayuntamientoMenu && (
@@ -913,7 +911,7 @@ const searchBattle = async () => {
         marketArray={marketArray}
         setMarketArray={setMarketArray}
         playerLevel={playerLevel}
-
+        resources={resources}
       />
       <BattleModal
         open={battleOpen}

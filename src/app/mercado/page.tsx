@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
 import { BUILDING_SPRITES } from '@/app/edificios/utils/sprites';
 import { Field } from '@/components/ui-medieval/Field';
-import { MedievalButton } from '@/components/ui-medieval/MedievalButton';
+import { buttonClass, MedievalButton } from '@/components/ui-medieval/MedievalButton';
 import { Notice } from '@/components/ui-medieval/Notice';
 import { PageShell } from '@/components/ui-medieval/PageShell';
 import { Panel } from '@/components/ui-medieval/Panel';
@@ -223,6 +224,12 @@ export default function MercadoPage() {
 
       {tab === 'trade' && (
         <div className="grid items-start gap-5 lg:grid-cols-2">
+          {session?.user?.isGuest ? (
+          <Panel title="Demo">
+            <p>Podés aceptar las ofertas de ejemplo. Para publicar las tuyas y comerciar con otros jugadores necesitás una cuenta.</p>
+            <Link href="/register" className={buttonClass('primary', 'mt-4')}>Crear cuenta</Link>
+          </Panel>
+          ) : (
           <Panel title="Nueva oferta">
             <label className="mb-3 flex items-center gap-2">
               <input type="checkbox" checked={openOrder} onChange={(e) => setOpenOrder(e.target.checked)} />
@@ -237,6 +244,7 @@ export default function MercadoPage() {
             </div>
             <MedievalButton onClick={sendOffer} className="mt-4 w-full">Enviar oferta</MedievalButton>
           </Panel>
+          )}
 
           <Panel title="Ofertas pendientes">
             <div className="mb-4 grid grid-cols-2 gap-3">

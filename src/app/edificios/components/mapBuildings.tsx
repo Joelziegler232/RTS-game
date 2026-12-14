@@ -1,3 +1,4 @@
+import type { ResourceAmounts } from '@/lib/resources';
 import { Dispatch, SetStateAction, useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import Unit from '../units/units';
@@ -53,6 +54,7 @@ interface MapBuildingsProps {
   // ─────────── Usuario y recursos ───────────
   user: User;
   playerFood: number;
+  resources: ResourceAmounts;
   setPlayerFood: Dispatch<SetStateAction<number>>;
   setAppliedAumentar: Dispatch<SetStateAction<any>>;
   // ─────────── Unidades ───────────
@@ -102,12 +104,18 @@ export default function MapBuildings({
   user,
   playerFood,
   setPlayerFood,
+  resources,
   setAppliedAumentar,
   progressBar,
   // Unidades
   units,
   setUnits,
 }: MapBuildingsProps) {
+// Lo producido se guarda cada 2 minutos: se envía con cada acción para que el servidor use lo actual
+const resourcesRef = useRef(resources);
+resourcesRef.current = resources;
+const currentResources = () => Object.entries(resourcesRef.current).map(([resource, amount]) => ({ resource, amount }));
+
 // Estados del componente
 const [showResult, setShowResult] = useState(false);
 const [lastReport, setLastReport] = useState<any>(null);
@@ -730,7 +738,7 @@ const texturesRef = useRef<{ [key: string]: THREE.Texture }>({});
                 const response = await fetch(`/api/user_instance/${user.id}`, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ building: newStructure }),
+                  body: JSON.stringify({ building: newStructure, resources: currentResources() }),
                   
                 });
 
@@ -989,7 +997,7 @@ const assignVillager = async (buildingId: number) => {
     const response = await fetch(`/api/user_instance/${user.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ assignVillager: { id: buildingId } }),
+      body: JSON.stringify({ assignVillager: { id: buildingId }, resources: currentResources() }),
     });
 
     if (!response.ok) throw new Error("Error asignando aldeano");
@@ -1016,7 +1024,7 @@ const removeVillager = async (buildingId: number) => {
     const response = await fetch(`/api/user_instance/${user.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ removeVillagerFromBuilding: { id: buildingId } }),
+      body: JSON.stringify({ removeVillagerFromBuilding: { id: buildingId }, resources: currentResources() }),
     });
 
     if (!response.ok) throw new Error("Error quitando aldeano");
@@ -1040,7 +1048,7 @@ const upgradeExtraction = async (buildingId: number) => {
     const response = await fetch(`/api/user_instance/${user.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ upgradeExtractionBuilding: { id: buildingId } }),
+      body: JSON.stringify({ upgradeExtractionBuilding: { id: buildingId }, resources: currentResources() }),
     });
 
     const updatedInstance = await response.json();

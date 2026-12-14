@@ -51,7 +51,13 @@ const UserSchema = new Schema({
     default: null,
   },
 
+  // Ver src/app/libs/players.ts
+  kind: { type: String, enum: ['player', 'guest', 'rival'], default: 'player' },
+  // Solo lo tienen los invitados: la base los borra sola al vencer
+  expiresAt: Date,
 }, { timestamps: true });
+
+UserSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 const User = models.User || model("User", UserSchema);
 export default User;

@@ -16,6 +16,8 @@ const tradeOfferSchema = new mongoose.Schema({
     required: false,
     default: null,
   },
+  // Tipo de quien ofrece: ver src/app/libs/players.ts
+  fromKind: { type: String, enum: ['player', 'guest', 'rival'], default: 'player' },
   // HU8: Ubicaciones para validar distancia
   fromUserLocation: {
     x: Number,

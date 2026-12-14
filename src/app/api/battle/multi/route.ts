@@ -3,6 +3,8 @@ import { connect } from "@/app/libs/mongodb";
 import UserInstance from "@/app/models/instance";
 import User from "@/app/models/user";
 import { getToken } from "next-auth/jwt";
+import { syncUnitsWithSoldiers } from "@/app/libs/army";
+import { canReach, isSoldierCount, kindOf } from "@/app/libs/players";
 
 function calcPower(soldiers: number, level: number) {
   return soldiers * (10 + (level || 1) * 2);
@@ -13,28 +15,6 @@ function calculateNewElo(winnerElo: number, loserElo: number, K = 24) {
   const newWinnerElo = Math.round(winnerElo + K * (1 - expectedWin));
   const newLoserElo = Math.round(loserElo + K * (0 - (1 - expectedWin)));
   return { winner: newWinnerElo, loser: newLoserElo };
-}
-
-function syncUnitsWithSoldiers(instance: any) {
-  instance.population ||= { villagers: 0, soldiers: 0, maxPopulation: 0 };
-  instance.units ||= [];
-
-  const validNonSoldiers = (instance.units || [])
-    .filter((u: any) => u.type !== "soldier")
-    .filter((u: any) => u.id && u.position && typeof u.position.x === "number" && typeof u.position.y === "number");
-
-  const remaining = instance.population?.soldiers || 0;
-  const newSoldiers = [];
-  for (let i = 0; i < remaining; i++) {
-    newSoldiers.push({
-      id: `soldier_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`,
-      type: "soldier",
-      position: { x: 48 + Math.floor(Math.random() * 6), y: 48 + Math.floor(Math.random() * 6) },
-      status: "idle",
-    });
-  }
-
-  instance.units = [...validNonSoldiers, ...newSoldiers];
 }
 
 export async function POST(request: NextRequest) {
@@ -80,8 +60,8 @@ export async function POST(request: NextRequest) {
 
     for (const mission of missions) {
       const defenderId = String(mission?.defenderId || "");
-      const requestedSoldiers = Number(mission?.soldiers || 0);
-      if (!defenderId || requestedSoldiers <= 0) {
+      const requestedSoldiers = mission?.soldiers;
+      if (!defenderId || defenderId === attackerId || !isSoldierCount(requestedSoldiers)) {
         results.push({ defenderId, success: false, error: "Ataque inválido" });
         continue;
       }
@@ -92,7 +72,7 @@ export async function POST(request: NextRequest) {
       }
 
       const defender = await UserInstance.findOne({ userId: defenderId });
-      if (!defender) {
+      if (!defender || !canReach(kindOf(attacker), kindOf(defender))) {
         results.push({ defenderId, success: false, error: "Defensor no encontrado" });
         continue;
       }
@@ -201,7 +181,8 @@ export async function POST(request: NextRequest) {
       syncUnitsWithSoldiers(attacker);
       syncUnitsWithSoldiers(defender);
 
-      await defender.save();
+      // Los rivales de la demo son compartidos: nunca cambian
+      if (kindOf(defender) !== 'rival') await defender.save();
 
       results.push({
         defenderId,

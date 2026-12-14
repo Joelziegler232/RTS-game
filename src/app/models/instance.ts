@@ -46,6 +46,8 @@ interface IBattleReport {
 
 interface IUserInstance extends Document {
   userId: string;
+  kind?: 'player' | 'guest' | 'rival';
+  expiresAt?: Date;
   location: { x: number; y: number };
   resources: IResource[];
   buildings: IBuilding[];
@@ -113,6 +115,9 @@ const mapSchema = new Schema<IMap>({
 
 const userInstanceSchema = new Schema<IUserInstance>({
   userId: { type: String, required: true, unique: true },
+  // Iguales a los del usuario: ver src/app/models/user.ts
+  kind: { type: String, enum: ['player', 'guest', 'rival'], default: 'player' },
+  expiresAt: Date,
 
   location: {
     x: { type: Number, required: true },
@@ -170,6 +175,7 @@ const userInstanceSchema = new Schema<IUserInstance>({
 });
 
 // Índices
+userInstanceSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 userInstanceSchema.index({ trophies: -1 });
 userInstanceSchema.index({ "battleReports.timestamp": -1 });
 userInstanceSchema.index({ "location.x": 1, "location.y": 1 }); // Para búsquedas de distancia (HU6)

@@ -4,6 +4,7 @@ import { connect } from "@/app/libs/mongodb";
 import TradeOffer from "@/app/models/tradeOffer";
 import UserInstance from "@/app/models/instance";
 import { getToken } from "next-auth/jwt";
+import { canReach, kindOf } from "@/app/libs/players";
 import { RESOURCE_LABELS, type ResourceKey } from "@/lib/resources";
 
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const toUserId = offer.toUser._id?.toString ? offer.toUser._id : offer.toUser;
   const toInstance = await UserInstance.findOne({ userId: toUserId });
   if (!fromInstance || !toInstance) return NextResponse.json({ error: "Aldea no encontrada" }, { status: 404 });
+  if (!canReach(kindOf(toInstance), kindOf(fromInstance))) {
+    return NextResponse.json({ error: "No podés comerciar con este jugador" }, { status: 403 });
+  }
 
   const dx = (fromInstance.location?.x || 0) - (toInstance.location?.x || 0);
   const dy = (fromInstance.location?.y || 0) - (toInstance.location?.y || 0);
@@ -81,7 +85,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
 
   offer.status = 'accepted';
-  await Promise.all([offer.save(), fromInstance.save(), toInstance.save()]);
+  // Los rivales de la demo son compartidos: nunca cambian
+  const fromRival = kindOf(fromInstance) === 'rival';
+  await Promise.all([offer.save(), toInstance.save(), !fromRival && fromInstance.save()]);
 
   return NextResponse.json({ message: "Intercambio aceptado", offer });
 }

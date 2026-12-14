@@ -4,6 +4,7 @@ import User from "@/app/models/user";
 import UserInstance from "@/app/models/instance";
 import { uploadToCloudinary } from "@/app/utils/cloudinary";
 import bcrypt from "bcryptjs";
+import { exactName, isValidName } from "@/app/libs/players";
 import { generateMap } from "@/app/api/mapController";
 import { v4 as uuidv4 } from "uuid";
 // registersss 2
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
     await connect();
     // se recibe el form data
     const formData = await request.formData();
-    const fullname = formData.get("fullname") as string;
+    const fullname = String(formData.get("fullname") ?? "").trim();
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
     const profilePicture = formData.get("profilePicture") as File | null;
@@ -29,9 +30,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Email no válido" }, { status: 400 });
     }
 
-    if (fullname.length < 3 || fullname.length > 50) {
+    if (!isValidName(fullname)) {
       return NextResponse.json(
-        { error: "El nombre debe tener entre 3 y 50 caracteres" },
+        { error: "El nombre debe tener de 3 a 20 letras, números o guiones bajos" },
         { status: 400 }
       );
     }
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
     }
 
     const nameExists = await User.findOne({
-      fullname: { $regex: `^${fullname.trim()}$`, $options: "i" },
+      fullname: exactName(fullname),
     });
 
     if (nameExists) {
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
     }
     //foto de perfil
     let profilePictureUrl = null;
-    if (profilePicture) {
+    if (profilePicture && profilePicture.size > 0) {
       profilePictureUrl = await uploadToCloudinary(profilePicture);
     }
 
@@ -83,13 +84,6 @@ export async function POST(request: NextRequest) {
 
     // generamos mapa del jugador mapsss 1
     const mapGrid = generateMap(100);
-    console.log("Mapa generado para el usuario:", mapGrid[0]);
-
-    const terrainCounts = mapGrid.flat().reduce((acc, terrain) => {
-      acc[terrain] = (acc[terrain] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-    console.log("Distribución de terrenos en signup:", terrainCounts);
 
     // Recursos iniciales del jugador
     const initialResources = [
@@ -156,8 +150,6 @@ export async function POST(request: NextRequest) {
     });
     // se guarda en mongodb
     await userInstance.save();
-
-    console.log("Instancia de usuario guardada con mapa, primera fila:", userInstance.map.grid[0]);
 
     return NextResponse.json({ email: user.email }, { status: 201 });
   } catch (error: any) {
