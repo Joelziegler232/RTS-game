@@ -110,12 +110,13 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
   };
 
   return (
-    <main className="container mx-auto flex flex-col justify-center items-center min-h-screen bg-black">
-      <h2 className="text-3xl font-bold mb-6 text-blue-500">Registrarte</h2>
+    <main className="app-shell flex flex-col items-center justify-center">
+      <h2 className="app-title mb-2 text-center">Crear Cuenta</h2>
+      <p className="app-subtitle mb-6 text-center">Empieza tu partida con una base lista para crecer.</p>
       <div className="flex justify-center items-center w-full max-w-md">
-        <form onSubmit={handleSubmit} className="w-full max-w-md bg-gray-800 border border-gray-700 p-4 flex flex-col justify-center items-center">
+        <form onSubmit={handleSubmit} className="app-auth-card app-slide-up flex w-full flex-col items-center justify-center gap-1">
           <div className="w-full mb-4">
-            <label htmlFor="fullname" className="text-white mb-1 block">Nombre completo</label>
+            <label htmlFor="fullname" className="mb-1 block text-sm font-semibold text-teal-900">Nombre completo</label>
             <input
               type="text"
               id="fullname"
@@ -124,14 +125,14 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
               value={fullname}
               onChange={e => setFullname(e.target.value)}
               required
-              className="w-full p-2 border border-gray-700 rounded-lg text-white bg-gray-800 focus:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600"
+              className="w-full"
             />
-            <p className="text-yellow-400 text-xs mt-1 text-center">
+            <p className="mt-1 text-center text-xs text-amber-700">
               Solo letras, números y guiones bajos • Máx 20 caracteres
             </p>
           </div>
           <div className="w-full mb-4">
-            <label htmlFor="email" className="text-white mb-1 block">Email</label>
+            <label htmlFor="email" className="mb-1 block text-sm font-semibold text-teal-900">Email</label>
             <input
               type="email"
               id="email"
@@ -140,11 +141,11 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
-              className="w-full p-2 border border-gray-700 rounded-lg text-white bg-gray-800 focus:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600"
+              className="w-full"
             />
           </div>
           <div className="w-full mb-4 relative">
-            <label htmlFor="password" className="text-white mb-1 block">Contraseña</label>
+            <label htmlFor="password" className="mb-1 block text-sm font-semibold text-teal-900">Contrasena</label>
             <input
               type={showPassword ? "text" : "password"}
               id="password"
@@ -153,12 +154,12 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
-              className="w-full p-2 border border-gray-700 rounded-lg text-white bg-gray-800 focus:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600"
+              className="w-full"
             />
             <button
               type="button"
               onClick={togglePasswordVisibility}
-              className="absolute right-2 top-10 text-black hover:text-gray-600 focus:outline-none"
+              className="absolute right-2 top-10 rounded-md px-1 text-teal-900 hover:text-amber-700 focus:outline-none"
               aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             >
               <svg
@@ -187,28 +188,28 @@ if (!/^[a-zA-Z0-9_]+$/.test(trimmedName)) {
             </button>
           </div>
           <div className="w-full mb-4">
-            <label htmlFor="profilePicture" className="text-white mb-1 block">Foto de perfil (opcional)</label>
+            <label htmlFor="profilePicture" className="mb-1 block text-sm font-semibold text-teal-900">Foto de perfil (opcional)</label>
             <input
               type="file"
               id="profilePicture"
               accept="image/*"
               onChange={(e) => setProfilePicture(e.target.files?.[0] || null)}
-              className="w-full p-2 border border-gray-700 rounded-lg text-white bg-gray-800 focus:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600"
+              className="w-full"
             />
           </div>
           <button
             type="submit"
-            className="w-full p-2 bg-blue-500 text-white font-bold uppercase duration-200 hover:bg-blue-600 rounded-lg"
+            className="app-btn-primary"
           >
             Registrarte
           </button>
-          {success && <p className="text-green-500 mt-2">{success}</p>}
-          {error && <p className="text-red-500 mt-2">{error}</p>}
+          {success && <p className="app-success w-full">{success}</p>}
+          {error && <p className="app-error w-full">{error}</p>}
         </form>
       </div>
-      <p className="text-2xl text-center text-white mt-4">
+      <p className="mt-4 text-center text-lg text-teal-950 md:text-xl">
         ¿Ya tienes una cuenta?{" "}
-        <a href="/login" onClick={handleLoginClick} className="underline hover:text-blue-900">
+        <a href="/login" onClick={handleLoginClick} className="app-link-inline">
           Iniciar sesión
         </a>
       </p>

@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import React, { useState, useEffect, MouseEventHandler } from 'react';
+import React, { useState, useEffect, MouseEventHandler, useCallback } from 'react';
 import { Structure, structures, structuresForBackend } from '../edificios/utils/StructuresData';
 
 interface MostrarProps {
@@ -25,7 +25,7 @@ const Mostrar: React.FC<MostrarProps> = ({ map, buildings, units, userId }) => {
   // -------------------------------------------------
   // Cargar datos completos del usuario desde el backend
   // -------------------------------------------------
-  const fetchUserInstance = async () => {
+  const fetchUserInstance = useCallback(async () => {
     try {
       setIsLoading(true);
       const response = await fetch(`/api/user_instance/${userId}`);
@@ -37,12 +37,12 @@ const Mostrar: React.FC<MostrarProps> = ({ map, buildings, units, userId }) => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [userId]);
 
   // Carga solo cuando cambia el userId
   useEffect(() => {
     if (userId) fetchUserInstance();
-  }, [userId]);
+  }, [userId, fetchUserInstance]);
 
   // -------------------------------------------------
   // Seguimiento del mouse → posición en celdas (20x20)

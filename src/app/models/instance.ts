@@ -172,5 +172,6 @@ const userInstanceSchema = new Schema<IUserInstance>({
 // Índices
 userInstanceSchema.index({ trophies: -1 });
 userInstanceSchema.index({ "battleReports.timestamp": -1 });
+userInstanceSchema.index({ "location.x": 1, "location.y": 1 }); // Para búsquedas de distancia (HU6)
 
 export default models.UserInstance || model<IUserInstance>('UserInstance', userInstanceSchema);

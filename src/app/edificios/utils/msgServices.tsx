@@ -1,6 +1,11 @@
 
 const baseURL = '/api';
 
+export type ResourceAttachment = {
+  resource: 'gold' | 'food' | 'lumber' | 'stone' | 'money';
+  amount: number;
+};
+
 // OBTENER TODOS LOS MENSAJES DEL BUZÓN GLOBAL
 //messajesss 2
 export const getMessages = async () => {
@@ -14,7 +19,15 @@ export const getMessages = async () => {
 };
 
 // ENVIAR UN NUEVO MENSAJE AL BUZÓN GLOBAL
-export const sendMessage = async (senderId: string, content: string) => {
+export const sendMessage = async (
+  senderId: string,
+  content: string,
+  options?: {
+    toUsername?: string;
+    messageType?: 'global' | 'private';
+    resourceAttachments?: ResourceAttachment[];
+  }
+) => {
   // llama al backend para guardar el mensajesss
   const response = await fetch('/api/messages', {
     method: 'POST',
@@ -22,8 +35,11 @@ export const sendMessage = async (senderId: string, content: string) => {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      senderId,   
-      content,    
+      senderId,
+      content,
+      toUsername: options?.toUsername,
+      messageType: options?.messageType || 'global',
+      resourceAttachments: options?.resourceAttachments || [],
     }),
   });
 

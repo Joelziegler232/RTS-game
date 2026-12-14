@@ -83,12 +83,13 @@ const LoginPage: React.FC = () => {
   };
 
   return (
-    <main className="container mx-auto flex flex-col justify-center items-center min-h-screen bg-black">
-      <h2 className="text-3xl font-bold mb-6 text-blue-500">Iniciar Sesión</h2>
+    <main className="app-shell flex flex-col items-center justify-center">
+      <h2 className="app-title mb-2 text-center">Iniciar Sesion</h2>
+      <p className="app-subtitle mb-6 text-center">Accede para continuar tu progreso.</p>
       <div className="flex justify-center items-center w-full max-w-md">
-        <form onSubmit={handleSubmit} className="w-full max-w-md bg-gray-800 border border-gray-700 p-4 flex flex-col justify-center items-center">
+        <form onSubmit={handleSubmit} className="app-auth-card app-slide-up flex w-full flex-col items-center justify-center gap-1">
           <div className="w-full mb-4">
-            <label htmlFor="email" className="text-white mb-1 block">Email</label>
+            <label htmlFor="email" className="mb-1 block text-sm font-semibold text-teal-900">Email</label>
             <input
               type="email"
               id="email"
@@ -96,11 +97,11 @@ const LoginPage: React.FC = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full p-2 border border-gray-700 rounded-lg text-white bg-gray-800 focus:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600"
+              className="w-full"
             />
           </div>
           <div className="w-full mb-4 relative">
-            <label htmlFor="password" className="text-white mb-1 block">Contraseña</label>
+            <label htmlFor="password" className="mb-1 block text-sm font-semibold text-teal-900">Contrasena</label>
             <input
               type={showPassword ? "text" : "password"}
               id="password"
@@ -108,12 +109,12 @@ const LoginPage: React.FC = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full p-2 border border-gray-700 rounded-lg text-white bg-gray-800 focus:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600"
+              className="w-full"
             />
             <button
               type="button"
               onClick={togglePasswordVisibility}
-              className="absolute right-2 top-10 text-black hover:text-gray-600 focus:outline-none"
+              className="absolute right-2 top-10 rounded-md px-1 text-teal-900 hover:text-amber-700 focus:outline-none"
               aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             >
               <svg
@@ -143,32 +144,32 @@ const LoginPage: React.FC = () => {
           </div>
           <button
             type="submit"
-            className="w-full p-2 bg-blue-500 text-white font-bold uppercase duration-200 hover:bg-blue-600 rounded-lg"
+            className="app-btn-primary"
           >
-            Iniciar Sesión
+            Iniciar Sesion
           </button>
-          {error && <p className="text-red-500 mt-2">{error}</p>}
-          {success && <p className="text-green-500 mt-2">{success}</p>}
+          {error && <p className="app-error w-full">{error}</p>}
+          {success && <p className="app-success w-full">{success}</p>}
           {error?.includes("cuenta está bloqueada") && (
             <button
               type="button"
               onClick={handleRequestUnlock}
-              className="w-full p-2 bg-yellow-500 text-white font-bold uppercase duration-200 hover:bg-yellow-600 rounded-lg mt-2"
+              className="mt-2 w-full rounded-xl bg-amber-500 px-4 py-2.5 font-semibold text-white hover:bg-amber-600"
             >
               Solicitar Desbloqueo
             </button>
           )}
         </form>
       </div>
-      <p className="text-2xl text-center text-white mt-4">
+      <p className="mt-4 text-center text-lg text-teal-950 md:text-xl">
         ¿No tienes una cuenta?{" "}
-        <a href="/register" onClick={handleRegisterClick} className="underline hover:text-blue-900">
+        <a href="/register" onClick={handleRegisterClick} className="app-link-inline">
           Registrarte
         </a>
       </p>
-      <p className="text-2xl text-center text-white mt-4">
-        ¿Olvidaste tu contraseña?{" "}
-        <a href="/forgot-password" onClick={handleForgotPasswordClick} className="underline hover:text-blue-900">
+      <p className="mt-3 text-center text-lg text-teal-950 md:text-xl">
+        ¿Olvidaste tu contrasena?{" "}
+        <a href="/forgot-password" onClick={handleForgotPasswordClick} className="app-link-inline">
           Recuperar contraseña
         </a>
       </p>

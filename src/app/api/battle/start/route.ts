@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connect } from "@/app/libs/mongodb";
 import UserInstance from "@/app/models/instance";
 import User from "@/app/models/user";
+import { getToken } from "next-auth/jwt";
 
 function calcPower(soldiers: number, level: number) {
   return soldiers * (10 + (level || 1) * 2);
@@ -39,7 +40,18 @@ function syncUnitsWithSoldiers(instance: any) {
 export async function POST(request: NextRequest) {
   try {
     await connect();
+    
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.sub) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    }
+    
     const { attackerId, defenderId, troops } = await request.json();
+    
+    // Validar que el atacante es el usuario autenticado
+    if (token.sub !== attackerId) {
+      return NextResponse.json({ error: 'No tienes permiso para atacar desde otra cuenta' }, { status: 403 });
+    }
 
     if (!attackerId || !defenderId || !troops?.soldiers || troops.soldiers <= 0) {
       return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });

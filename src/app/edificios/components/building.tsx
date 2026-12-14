@@ -1,12 +1,14 @@
 "use client";
 
 import { Generadores } from "../utils/StructuresData";
+import styles from "./BuildingPanels.module.css";
 
 export default function BuildingDetails({
   buildingId,
   state,
   onAssignVillager,
   onRemoveVillager,
+  onUpgradeExtraction,
 
   allGenerators,
 }: {
@@ -14,6 +16,7 @@ export default function BuildingDetails({
   state: boolean;
   onAssignVillager: (bId: number) => void;
   onRemoveVillager: (bId: number) => void;
+  onUpgradeExtraction: (bId: number) => void;
   allGenerators: Generadores[];
 }) {
   if (!state) return null;
@@ -23,135 +26,56 @@ export default function BuildingDetails({
   if (!generador) return null; 
 
   const isFull = generador.obreros >= generador.maxObreros;
+  const progress = (generador.obreros / generador.maxObreros) * 100;
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        bottom: "130px",
-        left: "50%",
-        transform: "translateX(-50%)",
-        background: "linear-gradient(135deg, rgba(0,0,0,0.95), rgba(20,20,40,0.95))",
-        padding: "24px 20px",
-        borderRadius: "16px",
-        border: "3px solid #ffd700",
-        color: "white",
-        zIndex: 3000,
-        width: "300px",
-        textAlign: "center",
-        boxShadow: "0 0 30px rgba(255,215,0,0.5), inset 0 0 20px rgba(255,215,0,0.1)",
-        fontFamily: "'MedievalSharp', 'Roboto', sans-serif",
-      }}
-    >
-      <h2
-        style={{
-          fontSize: "22px",
-          margin: "0 0 16px 0",
-          fontWeight: "bold",
-          color: "#ffd700",
-          textShadow: "0 0 10px #ffd700",
-          letterSpacing: "1px",
-        }}
-      >
-        {generador.name}
-      </h2>
+    <div className={styles.panel}>
+      <h2 className={styles.header}>{generador.name}</h2>
+      <div className={styles.body}>
+        <div className={styles.stats}>
+          <p>
+            Produccion: <span className={styles.statStrong}>{generador.produccion_hora}/hora</span>
+          </p>
+          <p>
+            Obreros: <span className={styles.statStrong}>{generador.obreros} / {generador.maxObreros}</span>
+          </p>
+        </div>
 
-      <div style={{ marginBottom: "18px", fontSize: "17px" }}>
-        <p style={{ margin: "8px 0", fontWeight: "bold" }}>
-          Producción: <span style={{ color: "#4CAF50" }}>{generador.produccion_hora}/hora</span>
-        </p>
-        <p style={{ margin: "8px 0" }}>
-          Obreros asignados:{' '}
-          <span style={{ color: isFull ? "#ff4444" : "#00ff88", fontWeight: "bold" }}>
-            {generador.obreros} / {generador.maxObreros}
-          </span>
-        </p>
+        <progress className={styles.progressNative} value={progress} max={100} />
+
+        <div className={styles.stack}>
+          <button
+            disabled={isFull}
+            className={`${styles.button} ${styles.buttonPrimary}`}
+            onClick={() => onAssignVillager(buildingId)}
+          >
+            {isFull ? "Capacidad completa" : "Asignar aldeano"}
+          </button>
+
+          {generador.obreros > 0 && (
+            <button
+              className={`${styles.button} ${styles.buttonWarn}`}
+              onClick={() => onRemoveVillager(generador.id)}
+            >
+              Quitar aldeano
+            </button>
+          )}
+
+          <button
+            className={`${styles.button} ${styles.buttonAccent}`}
+            onClick={() => onUpgradeExtraction(generador.id)}
+          >
+            Mejorar extraccion (200 dinero, 60 madera, 40 piedra)
+          </button>
+
+          <button
+            className={`${styles.button} ${styles.buttonDanger}`}
+            onClick={() => window.dispatchEvent(new CustomEvent("closeBuildingMenu"))}
+          >
+            Cerrar
+          </button>
+        </div>
       </div>
-
-      <div
-        style={{
-          width: "100%",
-          height: "14px",
-          background: "#333",
-          borderRadius: "8px",
-          overflow: "hidden",
-          margin: "12px 0",
-          border: "1px solid #555",
-        }}
-      >
-        <div
-          style={{
-            width: `${(generador.obreros / generador.maxObreros) * 100}%`,
-            height: "100%",
-            background: isFull ? "#ff4444" : "linear-gradient(90deg, #4CAF50, #8BC34A)",
-            transition: "width 0.6s ease",
-            borderRadius: "6px",
-          }}
-        />
-      </div>
-
-      <button
-        disabled={isFull}
-        style={{
-          marginTop: "16px",
-          padding: "14px",
-          background: isFull ? "#444" : "#43a047",
-          cursor: isFull ? "not-allowed" : "pointer",
-          border: "none",
-          color: "white",
-          borderRadius: "10px",
-          width: "100%",
-          fontSize: "17px",
-          fontWeight: "bold",
-          boxShadow: isFull ? "none" : "0 6px 15px rgba(67,160,71,0.6)",
-          transition: "all 0.3s",
-        }}
-        onClick={() => onAssignVillager(buildingId)}
-        onMouseOver={(e) => !isFull && (e.currentTarget.style.transform = "translateY(-3px)")}
-        onMouseOut={(e) => (e.currentTarget.style.transform = "translateY(0)")}
-      >
-        {isFull ? "Capacidad completa" : "Asignar Aldeano"}
-      </button>
-
-      {generador.obreros > 0 && (
-        <button
-          style={{
-            marginTop: "12px",
-            padding: "12px 20px",
-            background: "#ff9800",
-            border: "none",
-            color: "white",
-            borderRadius: "10px",
-            cursor: "pointer",
-            width: "100%",
-            fontSize: "16px",
-            fontWeight: "bold",
-            boxShadow: "0 4px 12px rgba(255,152,0,0.5)",
-          }}
-          onClick={() => onRemoveVillager(generador.id)}
-        >
-          Quitar Aldeano
-        </button>
-      )}
-
-      <button
-        style={{
-          marginTop: "16px",
-          padding: "10px",
-          background: "#c62828",
-          border: "none",
-          color: "white",
-          borderRadius: "10px",
-          cursor: "pointer",
-          width: "100%",
-          fontSize: "16px",
-          fontWeight: "bold",
-        }}
-         // refreshh
-        onClick={() => window.dispatchEvent(new CustomEvent("closeBuildingMenu"))}
-      >
-        Cerrar
-      </button>
     </div>
   );
 }

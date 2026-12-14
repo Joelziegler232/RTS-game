@@ -3,6 +3,7 @@
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect } from 'react';
 
 export default function WelcomePage() {
@@ -29,46 +30,51 @@ export default function WelcomePage() {
   }
 
   return (
-    <main className="container mx-auto flex flex-col justify-center items-center min-h-screen bg-black" style={{ marginTop: "-100px" }}>
-      <h1 className="text-4xl font-bold mb-6 text-blue-500">Bienvenido a RTS Game</h1>
-      <div className="text-center text-white flex flex-col items-center">
+    <main className="app-shell flex flex-col items-center justify-center">
+      <section className="app-auth-card app-slide-up text-center">
+        <h1 className="app-title mb-2">Bienvenido a RTS Game</h1>
+        <p className="app-subtitle mb-6">Gestiona recursos, expande tu base y domina el mapa.</p>
+      <div className="flex flex-col items-center text-center text-teal-950">
         {/* Foto de perfil */}
         <div className="mb-4">
           {session.user?.profilePicture ? (
-            <img
+            <Image
               src={session.user.profilePicture}
               alt="Foto de perfil"
-              className="w-24 h-24 rounded-full border-2 border-gray-700 object-cover"
+              width={96}
+              height={96}
+              className="h-24 w-24 rounded-full border-2 border-teal-700/25 object-cover shadow-lg"
             />
           ) : (
-            <div className="w-24 h-24 rounded-full bg-gray-800 border-2 border-gray-700 flex items-center justify-center text-gray-400">
+            <div className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-teal-700/25 bg-white/60 text-teal-700">
               Sin imagen
             </div>
           )}
         </div>
-        <p className="text-2xl mb-4">Hola, {session.user?.name || 'Usuario'}!</p>
-        <div className="flex gap-4 justify-center">
+        <p className="mb-5 text-2xl">Hola, {session.user?.name || 'Usuario'}!</p>
+        <div className="flex flex-col justify-center gap-3 sm:flex-row">
           <Link
             href="/edificios"
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-2xl"
+            className="rounded-xl bg-gradient-to-b from-teal-600 to-teal-700 px-4 py-2 text-lg font-semibold text-white shadow-md hover:from-teal-700 hover:to-teal-800"
           >
             Ir a jugar
           </Link>
           <Link
             href="/panel"
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-2xl"
+            className="rounded-xl bg-gradient-to-b from-amber-500 to-amber-600 px-4 py-2 text-lg font-semibold text-white shadow-md hover:from-amber-600 hover:to-amber-700"
           >
             Ver perfil
           </Link>
         </div>
         <button
-          className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 text-2xl mt-4"
+          className="app-btn-danger mt-4 text-lg"
           onClick={handleSignOut}
         >
           Cerrar sesión
         </button>
         
       </div>
+      </section>
     </main>
   );
 }

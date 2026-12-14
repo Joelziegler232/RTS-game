@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Drawer from '@mui/material/Drawer';
 import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
@@ -129,7 +130,15 @@ const BuildingDrawer: React.FC<BuildingDrawerProps> = ({ open, onClose, onBuild,
           <DialogTitle>{selectedBuilding.name}</DialogTitle>
           <DialogContent>
             <div style={{ width: '100%', height: 140, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <img src={selectedBuilding.spriteImage} alt={selectedBuilding.name} style={{ maxHeight: 140, objectFit: 'contain' }} />
+              {selectedBuilding.spriteImage ? (
+                <Image
+                  src={selectedBuilding.spriteImage}
+                  alt={selectedBuilding.name}
+                  width={140}
+                  height={140}
+                  style={{ objectFit: 'contain' }}
+                />
+              ) : null}
             </div>
             <Typography variant="body1" style={{ marginTop: 16 }}>
               Costo: {[
