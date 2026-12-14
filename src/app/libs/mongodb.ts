@@ -1,14 +1,6 @@
 
 import mongoose, { Connection } from "mongoose";
 
-const { MONGODB_URI } = process.env;
-
-if (!MONGODB_URI) {
-  throw new Error(
-    "Por favor define la variable de entorno MONGODB_URI en tu .env.local"
-  );
-}
-
 interface MongooseCache {
   conn: Connection | null;
   promise: Promise<Connection> | null;
@@ -29,9 +21,15 @@ export async function connect(): Promise<Connection> {
     return cached.conn;
   }
 
+  // Se comprueba al conectar y no al importar: así se puede compilar sin la base
+  const { MONGODB_URI } = process.env;
+  if (!MONGODB_URI) {
+    throw new Error('Falta la variable de entorno MONGODB_URI');
+  }
+
   if (!cached.promise) {
     cached.promise = mongoose
-      .connect(MONGODB_URI!, {
+      .connect(MONGODB_URI, {
         bufferCommands: false, 
       })
       .then(async (mongooseInstance) => {
