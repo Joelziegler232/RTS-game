@@ -1,8 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { Minus, Plus } from "lucide-react";
+import { BUILDING_SPRITES, TERRAIN_SPRITES } from "@/app/edificios/utils/sprites";
+import { buttonClass, MedievalButton } from "@/components/ui-medieval/MedievalButton";
+import { Field } from "@/components/ui-medieval/Field";
+import { Notice } from "@/components/ui-medieval/Notice";
+import { PageShell } from "@/components/ui-medieval/PageShell";
+import { Panel } from "@/components/ui-medieval/Panel";
+import { describeResources } from "@/lib/resources";
+import { castleColor } from "./castleColors";
 
 type NearbyItem = {
   userId: string;
@@ -27,41 +37,12 @@ type MissionTimeline = {
   result?: string;
 };
 
-const CASTLE_COLORS = [
-  "#f59e0b",
-  "#ef4444",
-  "#22c55e",
-  "#a855f7",
-  "#3b82f6",
-  "#f97316",
-  "#14b8a6",
-  "#eab308",
-];
-
-const hashId = (id: string) => {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash << 5) - hash + id.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash);
+const PHASES: Record<MissionTimeline["phase"], string> = {
+  outbound: "En camino",
+  combat: "En combate",
+  return: "Volviendo",
+  completed: "Terminado",
 };
-
-const castleColorForId = (id: string) => CASTLE_COLORS[hashId(id) % CASTLE_COLORS.length];
-
-const CASTLE_COLOR_SWATCH_CLASSES = [
-  "bg-amber-500",
-  "bg-rose-500",
-  "bg-emerald-500",
-  "bg-violet-500",
-  "bg-sky-500",
-  "bg-orange-500",
-  "bg-teal-500",
-  "bg-yellow-500",
-];
-
-const castleSwatchClassForId = (id: string) =>
-  CASTLE_COLOR_SWATCH_CLASSES[hashId(id) % CASTLE_COLOR_SWATCH_CLASSES.length];
 
 export default function NearbyPage() {
   const { data: session } = useSession();
@@ -74,11 +55,12 @@ export default function NearbyPage() {
   const [selected, setSelected] = useState<NearbyItem | null>(null);
   const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
   const [soldiersPerMission, setSoldiersPerMission] = useState(5);
-  const [battleMessage, setBattleMessage] = useState("");
+  const [battleMessage, setBattleMessage] = useState<{ type: "error" | "success"; text: string } | null>(null);
+  const fail = (text: string) => setBattleMessage({ type: "error", text });
   const [sending, setSending] = useState(false);
   const [missionTimeline, setMissionTimeline] = useState<MissionTimeline[]>([]);
   const [zoom, setZoom] = useState(1.2);
-  const mapAreaRef = useRef<HTMLElement | null>(null);
+  const mapAreaRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const mapEl = mapAreaRef.current;
@@ -101,7 +83,7 @@ export default function NearbyPage() {
       const res = await fetch(`/api/instances/nearby?radius=${r}`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "No se pudo cargar instancias cercanas");
+        setError(data.error || "No se pudieron cargar las aldeas cercanas.");
         setNearby([]);
         return;
       }
@@ -113,7 +95,7 @@ export default function NearbyPage() {
         setSelected(null);
       }
     } catch {
-      setError("Error de red al cargar instancias cercanas");
+      setError("No se pudo conectar con el servidor. Probá de nuevo.");
       setNearby([]);
       setSelected(null);
     } finally {
@@ -131,10 +113,10 @@ export default function NearbyPage() {
     const all = [
       {
         id: "me",
-        name: "Tu instancia",
+        name: "Tu aldea",
         x: playerLocation.x,
         y: playerLocation.y,
-        color: "#0ea5a5",
+        color: "#1c130d",
         isMe: true,
       },
       ...nearby.map((n) => ({
@@ -142,12 +124,12 @@ export default function NearbyPage() {
         name: n.displayName,
         x: n.location.x,
         y: n.location.y,
-        color: castleColorForId(n.userId),
+        color: castleColor(n.userId),
         isMe: false,
       })),
     ];
 
-    // Agrupa por coordenada exacta para separar instancias solapadas.
+    // Agrupa por coordenada exacta para separar aldeas superpuestas.
     const groups = new Map<string, typeof all>();
     all.forEach((p) => {
       const key = `${p.x}-${p.y}`;
@@ -221,20 +203,20 @@ export default function NearbyPage() {
 
   const handleMultiAttack = async () => {
     if (!session?.user?.id) {
-      setBattleMessage("No autenticado");
+      fail("Tu sesión venció. Volvé a iniciar sesión.");
       return;
     }
     if (selectedTargets.length === 0) {
-      setBattleMessage("Selecciona al menos un objetivo");
+      fail("Marcá al menos una aldea.");
       return;
     }
     if (soldiersPerMission <= 0) {
-      setBattleMessage("Cantidad de soldados invalida");
+      fail("Elegí al menos un soldado.");
       return;
     }
 
     setSending(true);
-    setBattleMessage("");
+    setBattleMessage(null);
     try {
       const res = await fetch("/api/battle/multi", {
         method: "POST",
@@ -246,7 +228,7 @@ export default function NearbyPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setBattleMessage(data.error || "No se pudo enviar las misiones");
+        fail(data.error || "No se pudieron enviar los ataques.");
         return;
       }
 
@@ -259,15 +241,15 @@ export default function NearbyPage() {
           return {
             id: `${r.defenderId}-${now}-${Math.random().toString(36).slice(2, 6)}`,
             defenderId: r.defenderId,
-            defenderName: defender?.displayName || "Objetivo",
+            defenderName: defender?.displayName || "Aldea rival",
             soldiers: r.soldiersSent || soldiersPerMission,
             etaSeconds: eta,
             phase: "outbound",
             startedAt: now,
             endsAt: now + eta * 1000,
             result: r.attackerWins
-              ? `Victoria (+botin: oro ${r.loot?.gold || 0}, comida ${r.loot?.food || 0})`
-              : "Derrota",
+              ? `Victoria. Botín: ${describeResources(r.loot || {})}.`
+              : "Derrota.",
           };
         });
 
@@ -284,12 +266,19 @@ export default function NearbyPage() {
         );
       }
 
-      setBattleMessage(
-        `Misiones: ${data.summary.ok} exitosas, ${data.summary.failed} fallidas. Soldados restantes: ${data.attackerSoldiersRemaining}`
-      );
+      const { ok, failed } = data.summary;
+      const left = data.attackerSoldiersRemaining;
+      setBattleMessage({
+        type: ok > 0 ? "success" : "error",
+        text: [
+          ok === 1 ? "Salió 1 ataque." : `Salieron ${ok} ataques.`,
+          failed > 0 && (failed === 1 ? "Uno no pudo salir." : `${failed} no pudieron salir.`),
+          left === 1 ? "Te queda 1 soldado." : `Te quedan ${left} soldados.`,
+        ].filter(Boolean).join(" "),
+      });
       setSelectedTargets([]);
     } catch {
-      setBattleMessage("Error de red al enviar misiones");
+      fail("No se pudo conectar con el servidor. Probá de nuevo.");
     } finally {
       setSending(false);
     }
@@ -342,209 +331,135 @@ export default function NearbyPage() {
     return () => window.clearInterval(timer);
   }, [missionTimeline.length]);
 
+  const changeZoom = (delta: number) => setZoom((z) => Math.min(4, Math.max(0.8, Number((z + delta).toFixed(2)))));
+  const targetCount = selectedTargets.length;
+
   return (
-    <main className="min-h-screen bg-slate-950 p-6 text-white">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-black text-cyan-300">Instancias cercanas</h1>
-          <button
-            onClick={() => router.push("/edificios")}
-            className="rounded-lg bg-red-600 px-4 py-2 font-bold hover:bg-red-500"
-          >
-            Volver al juego
-          </button>
-        </div>
+    <PageShell title="Aldeas cercanas" back={{ href: "/edificios", label: "Volver al juego" }}>
+      {error && <div className="mb-4"><Notice type="error">{error}</Notice></div>}
 
-        <div className="mb-4 flex items-center gap-3">
-          <label htmlFor="radius" className="font-semibold text-slate-200">
-            Radio de busqueda
-          </label>
-          <input
-            id="radius"
-            type="range"
-            min={10}
-            max={200}
-            value={radius}
-            onChange={(e) => setRadius(Number(e.target.value))}
-            className="w-72"
-          />
-          <span className="rounded bg-slate-800 px-2 py-1 text-sm">{radius} unidades</span>
-          <div className="ml-2 flex items-center gap-2 rounded border border-slate-700 bg-slate-900/80 px-2 py-1">
-            <button
-              onClick={() => setZoom((z) => Math.max(0.8, Number((z - 0.2).toFixed(2))))}
-              className="rounded bg-slate-700 px-2 py-0.5 text-xs font-bold hover:bg-slate-600"
+      <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
+        <div className="grid gap-5">
+          <section aria-label="Mapa de aldeas" className="panel-wood">
+            <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-2 px-1">
+              <label htmlFor="radius" className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="whitespace-nowrap font-bold">Distancia: {radius}</span>
+                <input id="radius" type="range" min={10} max={200} value={radius} onChange={(e) => setRadius(Number(e.target.value))} className="w-full min-w-24 max-w-xs accent-gold" />
+              </label>
+              <div className="flex gap-2">
+                <MedievalButton variant="secondary" aria-label="Alejar" onClick={() => changeZoom(-0.2)} className="!px-2.5"><Minus aria-hidden className="h-4 w-4" /></MedievalButton>
+                <MedievalButton variant="secondary" aria-label="Acercar" onClick={() => changeZoom(0.2)} className="!px-2.5"><Plus aria-hidden className="h-4 w-4" /></MedievalButton>
+              </div>
+            </div>
+            <div
+              ref={mapAreaRef}
+              className="relative h-[60dvh] min-h-80 overflow-hidden rounded-md lg:h-[560px]"
+              style={{ backgroundImage: `url(${TERRAIN_SPRITES.grass})`, backgroundSize: 64 }}
             >
-              -
-            </button>
-            <span className="text-xs text-slate-200">Zoom {zoom.toFixed(1)}x</span>
-            <button
-              onClick={() => setZoom((z) => Math.min(4, Number((z + 0.2).toFixed(2))))}
-              className="rounded bg-slate-700 px-2 py-0.5 text-xs font-bold hover:bg-slate-600"
-            >
-              +
-            </button>
-          </div>
-        </div>
-
-        <div className="mb-4 flex flex-wrap gap-3 text-xs text-slate-200">
-          <div className="flex items-center gap-2 rounded border border-cyan-700/35 bg-slate-900/70 px-2 py-1">
-            <span className="h-3 w-3 rounded-sm bg-cyan-500" />
-            Tu instancia
-          </div>
-          <div className="flex items-center gap-2 rounded border border-amber-700/35 bg-slate-900/70 px-2 py-1">
-            <span className="h-3 w-3 rounded-sm bg-amber-500" />
-            Otras instancias (castillos por color)
-          </div>
-          <div className="rounded border border-slate-700 bg-slate-900/70 px-2 py-1 text-slate-300">
-            Si se superponen, se separan automaticamente
-          </div>
-        </div>
-
-        {error && <p className="mb-4 rounded bg-red-900/60 p-3 text-red-100">{error}</p>}
-
-        <div className="grid gap-4 lg:grid-cols-[2fr,1fr]">
-          <section
-            ref={mapAreaRef}
-            className="relative h-[520px] rounded-2xl border border-cyan-500/25 bg-gradient-to-b from-slate-900 to-slate-800 p-4"
-          >
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.15),transparent_62%)]" />
-            {loading ? (
-              <p className="relative">Cargando mapa...</p>
-            ) : (
-              <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-                {points.map((p) => (
-                  <g
-                    key={p.id}
-                    transform={`translate(${p.left} ${p.top})`}
-                    onClick={() => {
-                      if (!p.isMe) {
-                        handleInstanceClick(p.id);
-                      }
-                    }}
-                    className={p.isMe ? "cursor-default" : "cursor-pointer"}
-                  >
-                    <path
-                      d="M -1.5 1.5 L 1.5 1.5 L 1.5 -0.4 L 0.8 -0.4 L 0.8 -1.1 L 0.3 -1.1 L 0.3 -0.4 L -0.3 -0.4 L -0.3 -1.1 L -0.8 -1.1 L -0.8 -0.4 L -1.5 -0.4 Z"
-                      fill={p.color}
-                      stroke="rgba(255,255,255,0.5)"
-                      strokeWidth="0.18"
-                    />
-                    <circle cx="0" cy="1.9" r={p.isMe ? 0.55 : 0.4} fill={p.color} opacity="0.35" />
-                    <title>{`${p.name} (${p.x}, ${p.y})`}</title>
-                  </g>
-                ))}
-              </svg>
-            )}
+              {loading ? (
+                <p className="hud-item absolute left-3 top-3">Buscando aldeas...</p>
+              ) : (
+                points.map((p) => {
+                  const marker = (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={BUILDING_SPRITES.ayuntamiento} alt="" className={p.isMe ? "h-16 w-16" : "h-12 w-12"} />
+                      <span
+                        style={{ backgroundColor: p.color }}
+                        className={`max-w-28 truncate rounded border px-1.5 text-sm font-bold text-white ${p.isMe || selected?.userId === p.id ? "border-gold" : "border-transparent"}`}
+                      >
+                        {p.name}
+                      </span>
+                    </>
+                  );
+                  const position = { left: `${p.left}%`, top: `${p.top}%` };
+                  const className = "absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded";
+                  return p.isMe ? (
+                    <div key={p.id} style={position} className={className}>{marker}</div>
+                  ) : (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-label={`Aldea de ${p.name}`}
+                      aria-pressed={selected?.userId === p.id}
+                      title={p.name}
+                      style={position}
+                      onClick={() => handleInstanceClick(p.id)}
+                      className={`${className} hover:z-10 hover:brightness-110`}
+                    >
+                      {marker}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            <p className="px-1 pt-2 text-sm">Tocá una aldea para ver sus datos y otra vez para visitarla.</p>
           </section>
 
-          <aside className="rounded-2xl border border-amber-500/25 bg-slate-900 p-4">
-            <h2 className="mb-3 text-xl font-extrabold text-amber-300">Detalle</h2>
-            <div className="mb-3 rounded border border-cyan-600/30 bg-cyan-950/20 p-2">
-              <p className="text-xs text-cyan-200">Ataque multiple</p>
-              <div className="mt-2 flex items-center gap-2">
-                <label htmlFor="soldiersPerMission" className="text-xs text-slate-300">Soldados por mision</label>
-                <input
-                  id="soldiersPerMission"
-                  type="number"
-                  min={1}
-                  value={soldiersPerMission}
-                  onChange={(e) => setSoldiersPerMission(Number(e.target.value) || 1)}
-                  className="w-20 rounded bg-slate-800 px-2 py-1 text-xs"
-                />
-              </div>
-              <button
-                onClick={handleMultiAttack}
-                disabled={sending}
-                className="mt-2 w-full rounded bg-rose-700 px-2 py-2 text-xs font-bold hover:bg-rose-600 disabled:opacity-60"
-              >
-                {sending ? "Enviando..." : `Enviar a ${selectedTargets.length} objetivo(s)`}
-              </button>
-              {battleMessage && <p className="mt-2 text-xs text-slate-200">{battleMessage}</p>}
-            </div>
+          {missionTimeline.length > 0 && (
+            <Panel title="Ataques enviados">
+              <ul className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
+                {missionTimeline.map((m) => (
+                  <li key={m.id} className="rounded-md border border-[#b08a55] bg-[#fff8e6]/60 p-2.5">
+                    <p className="break-words font-bold">{m.defenderName}</p>
+                    <p>{m.soldiers} {m.soldiers === 1 ? "soldado" : "soldados"} · {PHASES[m.phase]}</p>
+                    {m.phase === "completed" && m.result && <p className="font-bold">{m.result}</p>}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+        </div>
+
+        <div className="grid gap-5">
+          <Panel title="Aldea elegida">
             {!selected ? (
-              <p className="text-slate-300">Selecciona una instancia del mapa.</p>
+              <p>{loading ? "Buscando aldeas..." : "No hay aldeas a esta distancia. Probá aumentarla."}</p>
             ) : (
-              <div className="space-y-2 text-sm">
-                <p><strong>Jugador:</strong> {selected.displayName}</p>
-                <p><strong>Distancia:</strong> {selected.distance}</p>
-                <p><strong>Nivel:</strong> {selected.level}</p>
-                <p><strong>Soldados:</strong> {selected.soldiers}</p>
-                <p><strong>ELO:</strong> {selected.elo}</p>
-                <p><strong>Ubicacion:</strong> ({selected.location.x}, {selected.location.y})</p>
-                <label className="flex items-center gap-2 pt-2 text-xs text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={selectedTargets.includes(selected.userId)}
-                    onChange={() => toggleTarget(selected.userId)}
-                  />
-                  Seleccionar como objetivo
-                </label>
-                <div className="pt-3">
-                  <button
-                    onClick={() => router.push(`/nearby/visit/${selected.userId}`)}
-                    className="mb-2 w-full rounded bg-indigo-600 px-3 py-2 font-bold hover:bg-indigo-500"
-                  >
-                    Visitar instancia
-                  </button>
-                  <button
-                    onClick={() => router.push("/mercado")}
-                    className="w-full rounded bg-emerald-600 px-3 py-2 font-bold hover:bg-emerald-500"
-                  >
-                    Ir a comerciar
-                  </button>
+              <>
+                <h3 className="break-words text-xl font-bold">{selected.displayName}</h3>
+                <dl className="my-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
+                  <dt>Nivel</dt><dd className="font-bold">{selected.level}</dd>
+                  <dt>Soldados</dt><dd className="font-bold">{selected.soldiers}</dd>
+                  <dt>Puntaje</dt><dd className="font-bold">{selected.elo}</dd>
+                  <dt>Distancia</dt><dd className="font-bold">{selected.distance}</dd>
+                  <dt>Ubicación</dt><dd className="font-bold">{selected.location.x}, {selected.location.y}</dd>
+                </dl>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/nearby/visit/${selected.userId}`} className={buttonClass("primary", "flex-1")}>Visitar</Link>
+                  <Link href="/mercado" className={buttonClass("secondary", "flex-1")}>Comerciar</Link>
                 </div>
-              </div>
+              </>
             )}
+          </Panel>
 
-            <div className="mt-5 border-t border-slate-700 pt-3">
-              <h3 className="mb-2 text-sm font-bold text-slate-200">Historial de misiones</h3>
-              <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
-                {missionTimeline.length === 0 ? (
-                  <p className="text-xs text-slate-400">Aun no hay misiones recientes.</p>
-                ) : (
-                  missionTimeline.map((m) => (
-                    <div key={m.id} className="rounded border border-slate-700 bg-slate-800/70 p-2 text-xs">
-                      <p className="font-semibold text-slate-100">{m.defenderName}</p>
-                      <p className="text-slate-300">{m.soldiers} soldados</p>
-                      <p className="text-cyan-200">
-                        Fase: {m.phase === "outbound" ? "Ida" : m.phase === "combat" ? "Combate" : m.phase === "return" ? "Retorno" : "Completada"}
-                      </p>
-                      {m.phase === "completed" && m.result && (
-                        <p className="text-emerald-300">{m.result}</p>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="mt-5 border-t border-slate-700 pt-3">
-              <h3 className="mb-2 text-sm font-bold text-slate-200">Instancias visibles</h3>
-              <div className="max-h-52 space-y-2 overflow-y-auto pr-1">
-                {nearby.length === 0 ? (
-                  <p className="text-xs text-slate-400">No hay instancias dentro del radio.</p>
-                ) : (
-                  nearby.map((n) => (
-                    <div key={n.userId} className="rounded border border-slate-700 bg-slate-800/70 p-2 text-xs">
-                      <div className="mb-1 flex items-center gap-2">
-                        <span className={`h-3 w-3 rounded-sm ${castleSwatchClassForId(n.userId)}`} />
-                        <span className="font-semibold text-slate-100">{n.displayName}</span>
-                      </div>
-                      <p className="text-slate-300">Distancia: {n.distance}</p>
-                      <button
-                        onClick={() => handleInstanceClick(n.userId)}
-                        className="mt-2 w-full rounded bg-indigo-700 px-2 py-1 font-semibold text-white hover:bg-indigo-600"
-                      >
-                        {selected?.userId === n.userId ? "Entrar al reino" : "Seleccionar/Visitar"}
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </aside>
+          <Panel title="Atacar">
+            <p className="mb-2">Marcá las aldeas que querés atacar.</p>
+            <ul className="mb-4 grid max-h-64 gap-1.5 overflow-y-auto">
+              {nearby.map((n) => (
+                <li key={n.userId}>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-md border border-[#b08a55] bg-[#fff8e6]/60 px-2.5 py-1.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Marcar a ${n.displayName} como objetivo`}
+                      checked={selectedTargets.includes(n.userId)}
+                      onChange={() => toggleTarget(n.userId)}
+                    />
+                    <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: castleColor(n.userId) }} />
+                    <span className="min-w-0 flex-1 truncate font-bold">{n.displayName}</span>
+                    <span className="whitespace-nowrap text-sm">{n.soldiers} {n.soldiers === 1 ? "soldado" : "soldados"}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <Field id="soldiersPerMission" label="Soldados por ataque" type="number" min={1} value={soldiersPerMission} onChange={(e) => setSoldiersPerMission(Number(e.target.value) || 1)} />
+            <MedievalButton variant="danger" onClick={handleMultiAttack} disabled={sending || targetCount === 0} className="mt-3 w-full">
+              {sending ? "Enviando..." : targetCount === 0 ? "Atacar" : `Atacar ${targetCount} ${targetCount === 1 ? "aldea" : "aldeas"}`}
+            </MedievalButton>
+            {battleMessage && <div className="mt-3"><Notice type={battleMessage.type}>{battleMessage.text}</Notice></div>}
+          </Panel>
         </div>
       </div>
-    </main>
+    </PageShell>
   );
 }

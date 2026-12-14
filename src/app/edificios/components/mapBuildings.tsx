@@ -10,7 +10,7 @@ import toast from 'react-hot-toast';
 import { createSprite, loadMapTexture } from '../utils/mapSprites';
 import { isMapEvent } from '../utils/mapEvents';
 import { loadTextures } from '../utils/loadTextures';
-import { BUILDING_SPRITES, OBJECT_SPRITES, TERRAIN_SPRITES } from '../utils/sprites';
+import { BUILDING_SPRITES, OBJECT_SIZE, OBJECT_SPRITES, TERRAIN_SPRITES, TILE_TERRAIN } from '../utils/sprites';
 
 const MAP_SIZE = 100;
 const TILE_PIXELS = 48;
@@ -18,11 +18,6 @@ const CAMERA = { start: 17, min: 7, max: 60, slope: 0.8 };
 const BLOCKED_TILES = ['water', 'stone', 'gold', 'palm', 'tree', 'berry'];
 const BUILDING_SIZE = 2.3;
 
-// Terreno que se pinta debajo de cada casilla
-const TILE_TERRAIN: Record<string, keyof typeof TERRAIN_SPRITES> = {
-  water: 'water', sand: 'sand', palm: 'sand', gold: 'sand', mountain: 'rock',
-};
-const OBJECT_SIZE: Record<string, number> = { tree: 1.5, palm: 1.6, gold: 0.95, stone: 0.95, berry: 0.8 };
 
 interface MapBuildingsProps {
   freeVillagers: number; 

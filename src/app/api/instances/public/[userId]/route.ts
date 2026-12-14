@@ -22,7 +22,7 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
     const owner: any = ownerRaw;
 
     if (!instance || !owner) {
-      return NextResponse.json({ error: "Instancia no encontrada" }, { status: 404 });
+      return NextResponse.json({ error: "Aldea no encontrada" }, { status: 404 });
     }
 
     const buildingCountByType: Record<string, number> = {};

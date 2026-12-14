@@ -4,8 +4,11 @@ import { connect } from "@/app/libs/mongodb";
 import TradeOffer from "@/app/models/tradeOffer";
 import UserInstance from "@/app/models/instance";
 import { getToken } from "next-auth/jwt";
+import { RESOURCE_LABELS, type ResourceKey } from "@/lib/resources";
 
 export const dynamic = 'force-dynamic';
+
+const nameOf = (key: string) => RESOURCE_LABELS[key as ResourceKey]?.toLowerCase() ?? key;
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   await connect();
@@ -21,20 +24,20 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   // Si es orden abierta, el primer usuario que acepta queda como destinatario.
   if (!offer.toUser) {
     if (offer.fromUser._id.toString() === token.sub) {
-      return NextResponse.json({ error: "No puedes aceptar tu propia orden" }, { status: 400 });
+      return NextResponse.json({ error: "No podés aceptar tu propia oferta" }, { status: 400 });
     }
     offer.toUser = token.sub as any;
   }
 
   if (offer.toUser._id?.toString ? offer.toUser._id.toString() !== token.sub : offer.toUser.toString() !== token.sub) {
-    return NextResponse.json({ error: "No eres el destinatario" }, { status: 403 });
+    return NextResponse.json({ error: "Esta oferta es para otro jugador" }, { status: 403 });
   }
-  if (offer.status !== 'pending') return NextResponse.json({ error: "Oferta ya procesada" }, { status: 400 });
+  if (offer.status !== 'pending') return NextResponse.json({ error: "Esta oferta ya no está disponible" }, { status: 400 });
 
   const fromInstance = await UserInstance.findOne({ userId: offer.fromUser._id });
   const toUserId = offer.toUser._id?.toString ? offer.toUser._id : offer.toUser;
   const toInstance = await UserInstance.findOne({ userId: toUserId });
-  if (!fromInstance || !toInstance) return NextResponse.json({ error: "Instancia no encontrada" }, { status: 404 });
+  if (!fromInstance || !toInstance) return NextResponse.json({ error: "Aldea no encontrada" }, { status: 404 });
 
   const dx = (fromInstance.location?.x || 0) - (toInstance.location?.x || 0);
   const dy = (fromInstance.location?.y || 0) - (toInstance.location?.y || 0);
@@ -55,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (getRes(fromInstance, key) < Number(val)) {
       offer.status = 'rejected';
       await offer.save();
-      return NextResponse.json({ error: `${offer.fromUser.fullname} no tiene suficiente ${key}` }, { status: 400 });
+      return NextResponse.json({ error: `${offer.fromUser.fullname} ya no tiene suficiente ${nameOf(key)}` }, { status: 400 });
     }
   }
 
@@ -71,7 +74,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (current < Number(val)) {
       offer.status = 'rejected';
       await offer.save();
-      return NextResponse.json({ error: `No tienes suficiente ${key}` }, { status: 400 });
+      return NextResponse.json({ error: `No te alcanza: te falta ${nameOf(key)}` }, { status: 400 });
     }
     setRes(toInstance, key, current - Number(val));
     setRes(fromInstance, key, getRes(fromInstance, key) + Number(val));

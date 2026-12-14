@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     
     // Validar que el atacante es el usuario autenticado
     if (token.sub !== attackerId) {
-      return NextResponse.json({ error: 'No tienes permiso para atacar desde otra cuenta' }, { status: 403 });
+      return NextResponse.json({ error: 'No tenés permiso para atacar desde otra cuenta' }, { status: 403 });
     }
 
     if (!attackerId || !defenderId || !troops?.soldiers || troops.soldiers <= 0) {
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
     const defenderSoldiers = defender.population.soldiers;
 
     if (attackerSoldiersSent === 0) {
-      return NextResponse.json({ error: "No tienes soldados" }, { status: 400 });
+      return NextResponse.json({ error: "No tenés soldados" }, { status: 400 });
     }
 
     const attackerPower = calcPower(attackerSoldiersSent, attacker.level || 1);

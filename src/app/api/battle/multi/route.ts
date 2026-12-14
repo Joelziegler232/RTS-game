@@ -49,11 +49,11 @@ export async function POST(request: NextRequest) {
     const { attackerId, missions } = await request.json();
 
     if (!attackerId || !Array.isArray(missions) || missions.length === 0) {
-      return NextResponse.json({ error: "Payload invalido" }, { status: 400 });
+      return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
     }
 
     if (token.sub !== attackerId) {
-      return NextResponse.json({ error: "No tienes permiso" }, { status: 403 });
+      return NextResponse.json({ error: "No tenés permiso" }, { status: 403 });
     }
 
     const attacker = await UserInstance.findOne({ userId: attackerId });
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
       const defenderId = String(mission?.defenderId || "");
       const requestedSoldiers = Number(mission?.soldiers || 0);
       if (!defenderId || requestedSoldiers <= 0) {
-        results.push({ defenderId, success: false, error: "Mision invalida" });
+        results.push({ defenderId, success: false, error: "Ataque inválido" });
         continue;
       }
 
@@ -219,7 +219,7 @@ export async function POST(request: NextRequest) {
     await attacker.save();
 
     return NextResponse.json({
-      message: "Misiones procesadas",
+      message: "Ataques procesados",
       summary: {
         total: missions.length,
         ok: results.filter((r) => r.success).length,

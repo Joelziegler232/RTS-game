@@ -639,7 +639,7 @@ useEffect(() => {
   const handler = (e: any) => {
     const summary = e?.detail?.summary;
     if (!summary) return;
-    toast.success(`Misiones enviadas: ${summary.ok} exitosas / ${summary.failed} fallidas`);
+    toast.success(`Ataques enviados: ${summary.ok}. No pudieron salir: ${summary.failed}.`);
   };
 
   window.addEventListener("battleMissionsUpdate", handler);

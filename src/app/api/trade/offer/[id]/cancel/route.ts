@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
   if (offer.status !== "pending") {
-    return NextResponse.json({ error: "Solo puedes cancelar ofertas pendientes" }, { status: 400 });
+    return NextResponse.json({ error: "Solo podés cancelar ofertas pendientes" }, { status: 400 });
   }
 
   offer.status = "cancelled";

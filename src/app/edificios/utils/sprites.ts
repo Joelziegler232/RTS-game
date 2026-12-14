@@ -30,3 +30,11 @@ export const OBJECT_SPRITES = {
   stone: '/sprites/piedra.webp',
   berry: '/sprites/bayas.webp',
 } as const;
+
+/** Terreno que se pinta debajo de cada casilla; lo que no figura es pasto. */
+export const TILE_TERRAIN: Record<string, keyof typeof TERRAIN_SPRITES> = {
+  water: 'water', sand: 'sand', palm: 'sand', gold: 'sand', mountain: 'rock',
+};
+
+/** Tamaño de los objetos del mapa, en casillas. */
+export const OBJECT_SIZE: Record<string, number> = { tree: 1.5, palm: 1.6, gold: 0.95, stone: 0.95, berry: 0.8 };
