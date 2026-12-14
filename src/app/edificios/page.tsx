@@ -9,15 +9,14 @@ import Progressbar from './components/progressbar';
 import BuildDrawer from './components/buildDrawer';
 import MessageIcon from './components/MessageIcon';
 import { User } from '../objects/user';
-import Button from '@mui/material/Button';
-import Container from '@mui/material/Container';
+import { Hammer, Map as MapIcon } from 'lucide-react';
+import { MedievalButton } from '@/components/ui-medieval/MedievalButton';
+import { Hud } from './components/Hud';
+import { AttackAlert } from './components/AttackAlert';
 import { Structure } from './utils/StructuresData';
-import Image from 'next/image';
-import styles from './page.module.css';
 import BattleModal from './components/BattleModal';
 import { useMemo, useCallback } from "react";
 import BattleResultModal from './components/BattleResultModal';
-import { motion } from "framer-motion";
 
 
 export default function Home() {
@@ -69,7 +68,6 @@ const [lastReport, setLastReport] = useState<any>(null);
 const [showAttackAlert, setShowAttackAlert] = useState(false);
 const [latestAttack, setLatestAttack] = useState<any>(null);
 const [seenAttacks, setSeenAttacks] = useState<Set<string>>(new Set());
-const [missionToast, setMissionToast] = useState<string | null>(null);
 // aca se calcula la población total del jugador unidadesss
 //refreshh
 const totalPopulation = playerVillagers + 
@@ -245,11 +243,11 @@ const totalPopulation = playerVillagers +
 
           type ResourceItem = { resource: string; amount: number };
 
-          setPlayerGold(Number(instance.resources.find((r: ResourceItem) => r.resource === 'gold')?.amount) || 500);
-          setPlayerMoney(Number(instance.resources.find((r: ResourceItem) => r.resource === 'money')?.amount) || 5000);
-          setPlayerFood(Number(instance.resources.find((r: ResourceItem) => r.resource === 'food')?.amount) || 200);
-          setPlayerLumber(Number(instance.resources.find((r: ResourceItem) => r.resource === 'lumber')?.amount) || 200);
-          setPlayerStone(Number(instance.resources.find((r: ResourceItem) => r.resource === 'stone')?.amount) || 50);
+          setPlayerGold(Number(instance.resources.find((r: ResourceItem) => r.resource === 'gold')?.amount) || 0);
+          setPlayerMoney(Number(instance.resources.find((r: ResourceItem) => r.resource === 'money')?.amount) || 0);
+          setPlayerFood(Number(instance.resources.find((r: ResourceItem) => r.resource === 'food')?.amount) || 0);
+          setPlayerLumber(Number(instance.resources.find((r: ResourceItem) => r.resource === 'lumber')?.amount) || 0);
+          setPlayerStone(Number(instance.resources.find((r: ResourceItem) => r.resource === 'stone')?.amount) || 0);
 
           const villagersFromBackend = instance.population?.villagers || 0;
           setPlayerVillagers(villagersFromBackend);
@@ -641,8 +639,7 @@ useEffect(() => {
   const handler = (e: any) => {
     const summary = e?.detail?.summary;
     if (!summary) return;
-    setMissionToast(`Misiones enviadas: ${summary.ok} exitosas / ${summary.failed} fallidas`);
-    setTimeout(() => setMissionToast(null), 7000);
+    toast.success(`Misiones enviadas: ${summary.ok} exitosas / ${summary.failed} fallidas`);
   };
 
   window.addEventListener("battleMissionsUpdate", handler);
@@ -679,6 +676,7 @@ useEffect(() => {
     setPlayerGold(data.resources?.find((r: any) => r.resource === "gold")?.amount || 0);
     setPlayerLumber(data.resources?.find((r: any) => r.resource === "lumber")?.amount || 0);
     setPlayerStone(data.resources?.find((r: any) => r.resource === "stone")?.amount || 0);
+    setPlayerMoney(data.resources?.find((r: any) => r.resource === "money")?.amount || 0);
     };
 
     window.addEventListener("instanceUpdated", updateFromBackend);
@@ -780,7 +778,7 @@ const searchBattle = async () => {
     router.push('/welcome');
   };
   if (status === 'loading') {
-    return <div className="app-shell text-center text-teal-900">Cargando...</div>;
+    return <div className="app-shell text-center ">Cargando...</div>;
   }
 // funcion para el ataque
  const handleAttack = async () => {
@@ -815,57 +813,30 @@ const searchBattle = async () => {
   }
 };
 
+  const resources = { lumber: playerLumber, food: playerFood, stone: playerStone, gold: playerGold, money: playerMoney };
+
+  const closeAttackAlert = () => {
+    setShowAttackAlert(false);
+    if (!latestAttack) return;
+    const updatedSeen = new Set(seenAttacks);
+    updatedSeen.add(latestAttack._id || latestAttack.timestamp);
+    setSeenAttacks(updatedSeen);
+    localStorage.setItem("seenAttacks", JSON.stringify(Array.from(updatedSeen)));
+  };
+
   return (
-    <main className={`${styles.main} min-h-screen relative`}>
-
-      {/* PERFIL*/}
-      <div className={styles.profileAvatar} onClick={handleProfileClick}>
-        {session?.user?.profilePicture ? (
-          <Image
-            src={session.user.profilePicture}
-            alt="Foto de perfil"
-            width={40}
-            height={40}
-            className={styles.avatarImage}
-          />
-        ) : (
-          <div className={styles.avatarPlaceholder}>???</div>
-        )}
-      </div>
-
-      {/* RESOURCE BAR */}
-      <div className={styles.resourceBar}>
-      <div className={styles.populationItem}>
-      Poblacion {totalPopulation}/{playerPopulationCap}
-      </div>
-
-        <div className={styles.levelItem}>
-          Nivel {playerLevel}
-        </div>
-        
-        <div className={styles.resourceItem}>Soldados {soldierCount}</div>
-        <div className={styles.resourceItem}>
-          Aldeanos libres {playerVillagers}
-        </div>
-        <div className={styles.resourceItem}>Madera {Math.floor(playerLumber)}</div>
-        <div className={styles.resourceItem}>Comida {Math.floor(playerFood)}</div> 
-        <div className={styles.resourceItem}>Piedra {Math.floor(playerStone)}</div>
-        <div className={styles.resourceItem}>Oro {Math.floor(playerGold)}</div>
-        <div className={styles.resourceItem}>Dinero {Math.floor(playerMoney)}</div>
-        <button
-          onClick={() => router.push('/nearby')}
-          className="ml-2 rounded-md bg-cyan-700 px-3 py-1 text-xs font-bold text-white hover:bg-cyan-600"
-        >
-          Instancias cercanas
-        </button>
-      </div>
-
-      {missionToast && (
-        <div className="fixed right-4 top-20 z-50 rounded-lg border border-cyan-400/35 bg-slate-900/95 px-4 py-3 text-sm font-semibold text-cyan-100 shadow-lg backdrop-blur">
-          {missionToast}
-        </div>
-      )}
-
+    <main className="relative min-h-[100dvh] overflow-hidden">
+      <Hud
+        name={session?.user?.name || 'Jugador'}
+        picture={session?.user?.profilePicture}
+        level={playerLevel}
+        resources={resources}
+        population={totalPopulation}
+        populationCap={playerPopulationCap}
+        soldiers={soldierCount}
+        freeVillagers={playerVillagers}
+        onProfile={handleProfileClick}
+      />
 
       {/* MENÚ DE CREACIÓN */}
       {ayuntamientoMenu && (
@@ -944,7 +915,6 @@ const searchBattle = async () => {
         playerLevel={playerLevel}
 
       />
-      {/* MODAL DE BATALLA*/}
       <BattleModal
         open={battleOpen}
         onClose={() => {
@@ -953,118 +923,44 @@ const searchBattle = async () => {
         }}
         enemy={battleEnemy}
         onAttack={handleAttack}
-        loading={isSearching} 
+        loading={battleLoading || isSearching}
         onSearchAgain={() => {
           setBattleOpen(false);
           setBattleEnemy(null);
-          searchBattle(); 
+          searchBattle();
         }}
       />
 
+      <AttackAlert open={showAttackAlert} attack={latestAttack} onClose={closeAttackAlert} />
 
-      {/* CONSTRUCCIÓN DE EDIFICIOS */}
-      <Container className={styles.uiContainer}>
-        <div className={styles.buildButtonWrapper}>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={() => setDrawerOpen(true)}
-            sx={{
-              borderRadius: '10px',
-              textTransform: 'none',
-              fontWeight: 700,
-              background: 'linear-gradient(180deg, #0f766e 0%, #115e59 100%)',
-              boxShadow: '0 8px 18px rgba(15, 118, 110, 0.28)',
-              '&:hover': {
-                background: 'linear-gradient(180deg, #0d6b63 0%, #0f5752 100%)',
-              },
-            }}
-          >
-            Construir Edificios
-          </Button>
+      <BattleResultModal
+        open={showResult}
+        report={lastReport}
+        onClose={() => {
+          setShowResult(false);
+          setLastReport(null);
+        }}
+      />
 
-      {/* CARTEL de ataque */}
-      {showAttackAlert && latestAttack && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <motion.div
-            initial={{ scale: 0, rotate: -180 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: "spring", stiffness: 120, damping: 15 }}
-            className="relative w-full max-w-2xl rounded-3xl border border-rose-400/45 bg-gradient-to-b from-rose-900/90 via-slate-950 to-rose-950/90 p-8 text-center text-white shadow-2xl"
-          >
-            <h1 className="mb-6 text-4xl font-black text-rose-300 md:text-5xl">
-              Fuiste atacado
-            </h1>
+      <BuildDrawer
+        open={drawerOpen}
+        onClose={handleCloseDrawer}
+        onBuild={handleBuild}
+        setStructure={setStructure}
+        playerLevel={playerLevel}
+        ayuntamientoArray={ayuntamientoArray}
+        resources={resources}
+      />
 
-            <div className="space-y-4 text-lg md:text-2xl">
-              {latestAttack.attackerWins ? (
-                <>
-                  <p className="text-2xl font-bold text-orange-300 md:text-3xl">
-                    {latestAttack.attackerName || "Un enemigo"} te saqueo
-                  </p>
-                  <p>Perdiste <strong className="text-rose-300">{latestAttack.losses}</strong> soldados</p>
-                  {Object.entries(latestAttack.stolenResources).length > 0 && (
-                    <div className="mt-3 rounded-2xl border border-rose-300/25 bg-rose-900/30 p-5">
-                      <p className="mb-3 text-xl text-yellow-200 md:text-2xl">Te robaron:</p>
-                      {Object.entries(latestAttack.stolenResources).map(([res, amt]: any) => (
-                        amt > 0 && (
-                          <p key={res} className="text-lg md:text-xl">
-                            - <strong>{amt}</strong> {res.charAt(0).toUpperCase() + res.slice(1)}
-                          </p>
-                        )
-                      ))}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="animate-bounce text-3xl font-bold text-emerald-300 md:text-4xl">
-                  Rechazaste el ataque
-                </p>
-              )}
-            </div>
+      <nav aria-label="Acciones" className="fixed bottom-3 left-3 z-[1000] flex flex-col items-start gap-2 sm:flex-row">
+        <MedievalButton onClick={handleOpenDrawer}>
+          <Hammer aria-hidden className="h-5 w-5" /> Construir
+        </MedievalButton>
+        <MedievalButton variant="secondary" onClick={() => router.push('/nearby')}>
+          <MapIcon aria-hidden className="h-5 w-5" /> Aldeas cercanas
+        </MedievalButton>
+      </nav>
 
-            <button
-            onClick={() => {
-              setShowAttackAlert(false);
-              if (latestAttack) {
-                const attackId = latestAttack._id || latestAttack.timestamp;
-                const updatedSeen = new Set(seenAttacks);
-                updatedSeen.add(attackId);
-                setSeenAttacks(updatedSeen);
-                localStorage.setItem("seenAttacks", JSON.stringify(Array.from(updatedSeen)));
-              }
-              }}
-              className="mt-8 rounded-xl bg-rose-600 px-8 py-3 text-lg font-bold text-white shadow-lg transition-all hover:scale-105 hover:bg-rose-500"
-              >
-              CERRAR
-            </button>
-              </motion.div>
-              </div>
-            )}
-
-          {/* RESULTADO DE BATALLA */}
-          <BattleResultModal
-            open={showResult}
-            report={lastReport}
-            onClose={() => {
-              setShowResult(false);
-              setLastReport(null);
-            }}
-          />
-          
-          {/*edificiosss */}
-          <BuildDrawer
-            open={drawerOpen}
-            onClose={() => setDrawerOpen(false)}
-            onBuild={handleBuild}
-            setStructure={setStructure}
-            playerLevel={playerLevel}
-            ayuntamientoArray={ayuntamientoArray}
-          />
-        </div>
-      </Container>
-
-      {/* ÍCONO DE MENSAJES */}
       <MessageIcon />
     </main>
   );

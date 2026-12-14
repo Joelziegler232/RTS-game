@@ -1,7 +1,9 @@
 "use client";
 
+import { MedievalButton } from "@/components/ui-medieval/MedievalButton";
+import { ProgressBar } from "@/components/ui-medieval/ProgressBar";
 import { Structure } from "../utils/StructuresData";
-import styles from "./BuildingPanels.module.css";
+import { SidePanel } from "./SidePanel";
 
 export default function BarracksDetails({
   cuartel,
@@ -13,51 +15,29 @@ export default function BarracksDetails({
   onSearchBattle,
 }: {
   cuartel: Structure;
-  state: boolean;                    
-  buildingId: number;                
-  onTrainSoldier: (bId: number) => void;  
-  playerLevel: number;            
-  trainingData?: { id: number; progress: number } | null;  
-  onSearchBattle: () => void;        
+  state: boolean;
+  buildingId: number;
+  onTrainSoldier: (bId: number) => void;
+  playerLevel: number;
+  trainingData?: { id: number; progress: number } | null;
+  onSearchBattle: () => void;
 }) {
   if (!state || buildingId !== cuartel.id) return null;
 
+  const training = trainingData?.id === buildingId ? trainingData : null;
+
   return (
-    <div className={styles.panel}>
-      <h2 className={styles.header}>Cuartel</h2>
-      <div className={styles.body}>
-        <div className={styles.stack}>
-          <button
-            className={`${styles.button} ${styles.buttonAccent}`}
-            onClick={() => onTrainSoldier(buildingId)}
-          >
-            Entrenar soldado (30 comida)
-          </button>
-
-          {trainingData?.id === buildingId && (
-            <div>
-              <progress className={styles.progressNative} value={trainingData.progress} max={100} />
-              <p className={styles.unitMeta}>Entrenando soldado... {trainingData.progress}%</p>
-            </div>
-          )}
-
-          {playerLevel >= 3 && (
-            <button
-              className={`${styles.button} ${styles.buttonBattle}`}
-              onClick={onSearchBattle}
-            >
-              Buscar batalla
-            </button>
-          )}
-
-          <button
-            className={`${styles.button} ${styles.buttonDanger}`}
-            onClick={() => window.dispatchEvent(new CustomEvent("closeBuildingMenu"))}
-          >
-            Cerrar
-          </button>
-        </div>
+    <SidePanel title="Cuartel">
+      <p className="mb-3">Cada soldado cuesta 30 de comida y un aldeano libre.</p>
+      <div className="grid gap-2">
+        <MedievalButton disabled={training !== null} onClick={() => onTrainSoldier(buildingId)}>
+          {training ? "Entrenando..." : "Entrenar soldado"}
+        </MedievalButton>
+        {training && <ProgressBar value={training.progress} label="Entrenamiento" />}
+        {playerLevel >= 3 && (
+          <MedievalButton variant="danger" onClick={onSearchBattle}>Buscar batalla</MedievalButton>
+        )}
       </div>
-    </div>
+    </SidePanel>
   );
 }

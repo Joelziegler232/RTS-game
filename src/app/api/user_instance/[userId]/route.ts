@@ -6,6 +6,8 @@ import { generateMap } from '../../mapController';
 import { structuresForBackend } from '@/app/edificios/utils/StructuresData';
 import { v4 as uuidv4 } from 'uuid';
 import { getToken } from 'next-auth/jwt';
+import { spendResources } from '@/app/libs/resources';
+import { RESOURCE_LABELS, type ResourceKey } from '@/lib/resources';
 
 
 // ============================================================
@@ -136,11 +138,7 @@ export async function PATCH(
         return NextResponse.json({ error: 'Ya existe un ayuntamiento' }, { status: 400 });
 
       // Descontar recursos del costo 7
-      const newResources = (instance.resources || []).map((r: any) => ({ ...r }));
-      for (const [res, cost] of Object.entries(structure.cost)) {
-        const found = newResources.find((x: any) => x.resource === res);
-        if (found) found.amount -= Number(cost);
-      }
+      const { resources: newResources } = spendResources(instance.resources || [], structure.cost);
       update.$set = { ...(update.$set || {}), resources: newResources };
       instance.resources = newResources;
 
@@ -240,21 +238,10 @@ export async function PATCH(
       }
 
       const upgradeCost = { money: 200, stone: 40, lumber: 60 };
-      const workingResources = (instance.resources || []).map((r: any) => ({ ...r }));
-
-      for (const [res, cost] of Object.entries(upgradeCost)) {
-        const current = workingResources.find((r: any) => r.resource === res)?.amount || 0;
-        if (current < Number(cost)) {
-          return NextResponse.json(
-            { error: `Recursos insuficientes para mejorar (${res})` },
-            { status: 400 }
-          );
-        }
-      }
-
-      for (const [res, cost] of Object.entries(upgradeCost)) {
-        const found = workingResources.find((r: any) => r.resource === res);
-        if (found) found.amount -= Number(cost);
+      const { resources: workingResources, missing } = spendResources(instance.resources || [], upgradeCost);
+      if (missing.length > 0) {
+        const names = missing.map((key) => RESOURCE_LABELS[key as ResourceKey].toLowerCase()).join(', ');
+        return NextResponse.json({ error: `No te alcanza para mejorar. Falta: ${names}.` }, { status: 400 });
       }
 
       const nextCapacity = Math.min((building.maxCapacity || 200) + 150, 2000);

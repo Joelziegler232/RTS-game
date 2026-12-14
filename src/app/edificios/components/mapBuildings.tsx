@@ -893,6 +893,9 @@ const handleClick = useCallback(
       sceneRef.current.children.filter((object) => object.userData.id !== undefined)
     );
 
+    // un solo panel a la vez; un clic en el terreno solo cierra
+    window.dispatchEvent(new CustomEvent('closeBuildingMenu'));
+
     if (intersects.length > 0) {
       const intersected = intersects[0].object;
       if (intersected instanceof THREE.Sprite && intersected.userData.id !== undefined) {

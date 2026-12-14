@@ -11,9 +11,6 @@
     "dev:local": "node scripts/dev-local.mjs"
   },
   "dependencies": {
-    "@emotion/react": "^11.14.0",
-    "@emotion/styled": "^11.14.1",
-    "@mui/material": "^5.18.0",
     "@radix-ui/react-icons": "^1.3.0",
     "@radix-ui/react-slot": "^1.0.2",
     "@types/three": "^0.174.0",
@@ -50,7 +47,7 @@
     "@testing-library/react": "^16.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/mongodb": "^4.0.7",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/nodemailer": "^6.4.17",
     "@types/react": "^18",
     "@types/react-dom": "^18",

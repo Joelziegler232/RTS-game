@@ -4,6 +4,10 @@ import Units from '@/app/generadores/objects/Units';
 import { Dispatch, SetStateAction, useCallback, useEffect, useState, useRef } from 'react';
 import { Structure } from '../utils/StructuresData';
 import { v4 as uuidv4 } from 'uuid';
+import toast from 'react-hot-toast';
+import { MedievalButton } from '@/components/ui-medieval/MedievalButton';
+import { Panel } from '@/components/ui-medieval/Panel';
+import { ProgressBar } from '@/components/ui-medieval/ProgressBar';
 
 interface ProgressbarProps {
   running: boolean;                    
@@ -61,7 +65,7 @@ export default function Progressbar({
       window.dispatchEvent(new CustomEvent("villagerCreated"));
     } catch (error) {
       console.error('Error:', error);
-      alert('Error creando aldeano');
+      toast.error('No se pudo crear el aldeano.');
       setQuantity(prev => prev - 1);
     } finally {
       setQuantity(0);
@@ -113,7 +117,7 @@ const handleCancel = async () => {
     setProgressBar(false);
   } catch (error) {
     console.error('Error al cancelar:', error);
-    alert('Error al cancelar la producción');
+    toast.error('No se pudo cancelar. Probá de nuevo.');
   } finally {
     setIsCancelling(false);
   }
@@ -124,29 +128,14 @@ const handleCancel = async () => {
   if (!running || quantity === 0) return null;
 
   return (
-    <div className="absolute left-1/2 top-4 z-50 w-[92vw] max-w-md -translate-x-1/2 rounded-2xl border border-teal-700/30 bg-white/85 px-5 py-4 text-teal-950 shadow-2xl backdrop-blur-md">
-      <div className="relative h-11 w-full overflow-hidden rounded-lg border border-teal-700/25 bg-teal-100">
-        <progress
-          className="h-full w-full appearance-none [&::-webkit-progress-bar]:bg-teal-100 [&::-webkit-progress-value]:bg-gradient-to-r [&::-webkit-progress-value]:from-teal-600 [&::-webkit-progress-value]:via-cyan-500 [&::-webkit-progress-value]:to-amber-500 [&::-moz-progress-bar]:bg-teal-600"
-          max={100}
-          value={progress}
-        />
-        <div className="absolute inset-0 flex items-center justify-center text-base font-bold md:text-lg">
-          {seconds}s / {timePerUnit}s
-        </div>
-      </div>
-
-      <div className="mt-3 text-center text-lg font-bold text-teal-900 md:text-xl">
-        Creando aldeano...
-      </div>
-
-      <button
-        onClick={handleCancel}
-        disabled={isCancelling}
-        className="mt-3 w-full rounded-xl bg-rose-600 px-4 py-2.5 font-bold text-white transition-colors hover:bg-rose-700 disabled:bg-rose-900"
-      >
-        {isCancelling ? 'Cancelando...' : 'Cancelar'}
-      </button>
+    <div className="fixed left-1/2 top-40 z-[1050] w-[min(92vw,20rem)] -translate-x-1/2 lg:top-24">
+      <Panel>
+        <p className="mb-2 text-center font-bold">Creando aldeano: {seconds} de {timePerUnit} s</p>
+        <ProgressBar value={progress} label="Creación del aldeano" />
+        <MedievalButton variant="secondary" onClick={handleCancel} disabled={isCancelling} className="mt-3 w-full">
+          {isCancelling ? 'Cancelando...' : 'Cancelar'}
+        </MedievalButton>
+      </Panel>
     </div>
   );
 }
