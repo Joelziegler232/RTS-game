@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 
 export default interface Generadores {
   id: number;

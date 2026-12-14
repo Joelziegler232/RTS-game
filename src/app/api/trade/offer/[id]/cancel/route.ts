@@ -3,7 +3,8 @@ import { connect } from "@/app/libs/mongodb";
 import TradeOffer from "@/app/models/tradeOffer";
 import { getToken } from "next-auth/jwt";
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   await connect();
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
   if (!token?.sub) return NextResponse.json({ error: "No autenticado" }, { status: 401 });

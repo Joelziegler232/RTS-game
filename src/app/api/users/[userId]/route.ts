@@ -5,7 +5,8 @@ import { getToken } from "next-auth/jwt";
 import { exactName, kindOf } from "@/app/libs/players";
 import { uploadToCloudinary, deleteFromCloudinary } from "@/app/utils/cloudinary";
 
-export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     await connect();
     const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -27,7 +28,8 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     await connect();
     const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
