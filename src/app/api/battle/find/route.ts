@@ -19,24 +19,24 @@ export async function POST(request: NextRequest) {
     
     // Validar que el usuario intenta buscar batalla para sí mismo
     if (token.sub !== userId) {
-      return NextResponse.json({ error: 'No tienes permiso' }, { status: 403 });
+      return NextResponse.json({ error: 'No tenés permiso' }, { status: 403 });
     }
     const lastEnemyId = request.headers.get("x-last-enemy-id");
 
     if (!userId) {
-      return NextResponse.json({ error: "Missing userId" }, { status: 400 });
+      return NextResponse.json({ error: "Falta el jugador" }, { status: 400 });
     }
 
     const player = await UserInstance.findOne({ userId });
     if (!player) {
-      return NextResponse.json({ error: "Player not found" }, { status: 404 });
+      return NextResponse.json({ error: "Jugador no encontrado" }, { status: 404 });
     }
 
     const playerElo = player.elo || 1200;
     const playerSoldiers = player.population?.soldiers || 0;
 
     if (playerSoldiers <= 0) {
-      return NextResponse.json({ error: "No tienes soldados" }, { status: 400 });
+      return NextResponse.json({ error: "No tenés soldados" }, { status: 400 });
     }
 
    const excludeIds = [userId];

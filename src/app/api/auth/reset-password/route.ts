@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     const resetToken = await ResetToken.findOne({ token });
     if (!resetToken) {
       return NextResponse.json(
-        { error: "Token inválido o expirado" },
+        { error: "El enlace no sirve o ya venció. Pedí uno nuevo." },
         { status: 400 }
       );
     }

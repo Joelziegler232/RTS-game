@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
     const instance = await UserInstance.findOne({ userId: params.userId });
 
     if (!instance) {
-      return NextResponse.json({ error: 'Instancia no encontrada' }, { status: 404 });
+      return NextResponse.json({ error: 'Aldea no encontrada' }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
     // Evitar crear dos veces
     const exists = await UserInstance.findOne({ userId: params.userId });
     if (exists) {
-      return NextResponse.json({ error: 'Instancia ya existe' }, { status: 400 });
+      return NextResponse.json({ error: 'La aldea ya existe' }, { status: 400 });
     }
 
     const newInstance = new UserInstance({
@@ -113,7 +113,7 @@ export async function PATCH(
 
     const instance = await UserInstance.findOne({ userId: params.userId });
     if (!instance) {
-      return NextResponse.json({ error: 'Instancia no encontrada' }, { status: 404 });
+      return NextResponse.json({ error: 'Aldea no encontrada' }, { status: 404 });
     }
 
     // Inicializar population de forma segura
@@ -204,10 +204,10 @@ export async function PATCH(
     if (body.assignVillager) {
       const { id } = body.assignVillager;
       const building = instance.buildings.find((b: any) => b.id === id);
-      if (!building) return NextResponse.json({ error: 'Building not found' }, { status: 400 });
+      if (!building) return NextResponse.json({ error: 'Edificio no encontrado' }, { status: 400 });
       if ((building.obreros || 0) >= (building.maxObreros || 999))
-        return NextResponse.json({ error: 'Max workers reached' }, { status: 400 });
-      if (pop.villagers <= 0) return NextResponse.json({ error: 'No villagers available' }, { status: 400 });
+        return NextResponse.json({ error: 'No entran más aldeanos en este edificio' }, { status: 400 });
+      if (pop.villagers <= 0) return NextResponse.json({ error: 'No hay aldeanos libres' }, { status: 400 });
 
       arrayFilters.push({ 'elem.id': id });
       update.$inc = { ...(update.$inc || {}), 'buildings.$[elem].obreros': 1, 'population.villagers': -1 };
@@ -217,8 +217,8 @@ export async function PATCH(
     if (body.removeVillagerFromBuilding) {
       const { id } = body.removeVillagerFromBuilding;
       const building = instance.buildings.find((b: any) => b.id === id);
-      if (!building) return NextResponse.json({ error: 'Building not found' }, { status: 400 });
-      if ((building.obreros || 0) <= 0) return NextResponse.json({ error: 'No villagers assigned' }, { status: 400 });
+      if (!building) return NextResponse.json({ error: 'Edificio no encontrado' }, { status: 400 });
+      if ((building.obreros || 0) <= 0) return NextResponse.json({ error: 'No hay aldeanos asignados' }, { status: 400 });
 
       arrayFilters.push({ 'elem.id': id });
       update.$inc = { ...(update.$inc || {}), 'buildings.$[elem].obreros': -1, 'population.villagers': 1 };
@@ -230,7 +230,7 @@ export async function PATCH(
       const building = instance.buildings.find((b: any) => b.id === id);
 
       if (!building) {
-        return NextResponse.json({ error: 'Building not found' }, { status: 400 });
+        return NextResponse.json({ error: 'Edificio no encontrado' }, { status: 400 });
       }
 
       if (!['lumber', 'gold_mine', 'stone_mine', 'mill'].includes(building.type)) {
@@ -319,7 +319,7 @@ export async function PATCH(
     // devuelve la instancia actualizada 
     const updatedInstance = await UserInstance.findOne({ userId: params.userId });
     if (!updatedInstance) {
-      return NextResponse.json({ error: 'Instancia no encontrada después de update' }, { status: 404 });
+      return NextResponse.json({ error: 'Aldea no encontrada' }, { status: 404 });
     }
 
     return NextResponse.json(updatedInstance);

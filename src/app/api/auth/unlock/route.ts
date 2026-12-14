@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     // Si no existe o ya expiró
     if (!user) {
       return NextResponse.json(
-        { error: "Token inválido o expirado" },
+        { error: "El enlace no sirve o ya venció. Pedí uno nuevo." },
         { status: 400 }
       );
     }

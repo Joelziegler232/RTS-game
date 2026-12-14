@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (toUser._id.toString() === token.sub) {
-      return NextResponse.json({ error: "No te puedes ofrecer a ti mismo" }, { status: 400 });
+      return NextResponse.json({ error: "No podés hacerte una oferta a vos mismo" }, { status: 400 });
     }
   }
 

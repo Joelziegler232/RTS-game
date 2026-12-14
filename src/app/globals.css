@@ -123,17 +123,12 @@
     @apply min-h-screen px-4 py-10 md:px-8;
   }
 
-  .app-surface,
-  .app-auth-card {
+  .app-surface {
     color: var(--ink);
     border: 3px solid var(--gold);
     border-radius: 10px;
     background: radial-gradient(ellipse at center, #f7ebcf 0%, var(--parchment) 65%, #dfc896 100%);
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
-  }
-
-  .app-auth-card {
-    @apply w-full max-w-md p-6 md:p-8;
   }
 
   .app-title {
@@ -144,38 +139,12 @@
     @apply text-base md:text-lg;
   }
 
-  .app-auth-card .app-title,
-  .app-surface .app-title {
-    color: var(--ink);
-  }
-
-  .app-btn-primary {
-    @apply btn-medieval btn-primary w-full;
-  }
-
-  .app-btn-danger {
-    @apply btn-medieval btn-danger;
-  }
-
   .app-link-inline {
     @apply font-bold text-gold underline underline-offset-4;
   }
 
-  .app-auth-card .app-link-inline {
-    color: var(--heraldic);
-  }
-
-  .app-error,
-  .app-success {
-    @apply mt-3 rounded-md px-3 py-2 text-sm font-bold text-white;
-  }
-
   .app-error {
-    background: var(--heraldic);
-  }
-
-  .app-success {
-    background: var(--forest);
+    @apply mt-3 rounded-md bg-heraldic px-3 py-2 text-sm font-bold text-white;
   }
 }
 

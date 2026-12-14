@@ -1,17 +1,18 @@
-// src/app/mercado/page.tsx
 "use client";
 import { useSession } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
-import Image from "next/image";
 import { BUILDING_SPRITES } from '@/app/edificios/utils/sprites';
+import { Field } from '@/components/ui-medieval/Field';
+import { MedievalButton } from '@/components/ui-medieval/MedievalButton';
+import { Notice } from '@/components/ui-medieval/Notice';
+import { PageShell } from '@/components/ui-medieval/PageShell';
+import { Panel } from '@/components/ui-medieval/Panel';
+import { ResourceBadge } from '@/components/ui-medieval/ResourceBadge';
+import { describeResources, formatAmount, RESOURCE_KEYS, RESOURCE_LABELS, type ResourceAmounts, type ResourceKey } from '@/lib/resources';
 
-const nombresRecursos: Record<string, string> = {
-  money: "Dinero",
-  gold: "Oro",
-  lumber: "Madera",
-  stone: "Piedra",
-  food: "Comida",
-};
+const EMPTY = { lumber: 0, stone: 0, food: 0, gold: 0, money: 0 };
+const nameOf = (key: ResourceKey) => RESOURCE_LABELS[key].toLowerCase();
+const decimal = (value: number) => value.toLocaleString('es-AR', { maximumFractionDigits: 1 });
 
 interface Resource {
   resource: string;
@@ -24,21 +25,22 @@ export default function MercadoPage() {
   const [tab, setTab] = useState<'convert' | 'trade'>('convert');
 
   // PESTAÑA CONVERTIR
-  const [from, setFrom] = useState<string>("money");
-  const [to, setTo] = useState<string>("lumber");
+  const [from, setFrom] = useState<ResourceKey>("money");
+  const [to, setTo] = useState<ResourceKey>("lumber");
   const [amount, setAmount] = useState<string>("");
-  const [message, setMessage] = useState<string>("");
+  const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const fail = (text: string) => setMessage({ type: 'error', text });
+  const succeed = (text: string) => setMessage({ type: 'success', text });
 
   // PESTAÑA COMERCIO REAL
   const [searchName, setSearchName] = useState('');
   const [openOrder, setOpenOrder] = useState(true);
-  const [offer, setOffer] = useState({ lumber: 0, stone: 0, food: 0, gold: 0, money: 0 });
-  const [request, setRequest] = useState({ lumber: 0, stone: 0, food: 0, gold: 0, money: 0 });
+  const [offer, setOffer] = useState(EMPTY);
+  const [request, setRequest] = useState(EMPTY);
   const [pendingOffers, setPendingOffers] = useState<any[]>([]);
+  const [loadingOffers, setLoadingOffers] = useState(true);
   const [filterResource, setFilterResource] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'recent' | 'distance'>('recent');
-
-  const resourceOptions = ["money", "gold", "lumber", "stone", "food"] as const;
 
   const exchangeRates: Record<string, Record<string, number>> = {
     money: { gold: 0.2, lumber: 1.5, stone: 1.2, food: 2 },
@@ -48,7 +50,6 @@ export default function MercadoPage() {
     food: { money: 0.5, gold: 0.1, lumber: 0.77, stone: 0.62 },
   };
 
-  // CORREGIDO: useCallback + dependencias correctas
   const fetchResources = useCallback(async () => {
     if (!session?.user?.id) return;
     const res = await fetch(`/api/user_instance/${session.user.id}`);
@@ -61,6 +62,8 @@ export default function MercadoPage() {
   const fetchPendingOffers = useCallback(async () => {
     const res = await fetch('/api/trade/offers');
     if (res.ok) setPendingOffers(await res.json());
+    else setMessage({ type: 'error', text: 'No se pudieron cargar las ofertas.' });
+    setLoadingOffers(false);
   }, []);
 
   useEffect(() => {
@@ -70,10 +73,19 @@ export default function MercadoPage() {
     }
   }, [session?.user?.id, tab, fetchResources, fetchPendingOffers]);
 
+  const changeFrom = (next: ResourceKey) => {
+    setFrom(next);
+    if (next === to) setTo(from); // no se puede convertir un recurso en sí mismo
+  };
+
+  const changeTab = (next: 'convert' | 'trade') => {
+    setTab(next);
+    setMessage(null);
+  };
+
   const handleExchange = async () => {
-    setMessage("");
-    if (!amount || +amount <= 0) return setMessage("Cantidad inválida");
-    if (from === to) return setMessage("No puedes convertir lo mismo");
+    setMessage(null);
+    if (!amount || +amount <= 0) return fail("Escribí una cantidad mayor que cero.");
 
     const numAmount = parseFloat(amount);
     const rate = exchangeRates[from][to] || 0;
@@ -81,7 +93,7 @@ export default function MercadoPage() {
     const gain = numAmount * rate;
 
     const fromRes = resources.find(r => r.resource === from);
-    if (!fromRes || fromRes.amount < cost) return setMessage(`No tienes suficiente ${from}`);
+    if (!fromRes || fromRes.amount < cost) return fail(`No te alcanza: tenés ${formatAmount(fromRes?.amount)} de ${nameOf(from)}.`);
 
     const updated = resources.map(r => {
       if (r.resource === from) return { ...r, amount: r.amount - cost };
@@ -96,20 +108,20 @@ export default function MercadoPage() {
     });
 
     if (res.ok) {
-      setMessage(`+${gain.toFixed(1)} ${to}`);
+      succeed(`Recibiste ${decimal(gain)} de ${nameOf(to)}.`);
       setAmount("");
       fetchResources();
     } else {
-      setMessage("Error al convertir");
+      fail("No se pudo convertir. Probá de nuevo.");
     }
   };
 
   const sendOffer = async () => {
-    setMessage("");
-    if (!openOrder && !searchName.trim()) return setMessage("Nombre requerido");
+    setMessage(null);
+    if (!openOrder && !searchName.trim()) return fail("Escribí el nombre del jugador.");
     const totalOffer = Object.values(offer).reduce((a, b) => a + b, 0);
     const totalRequest = Object.values(request).reduce((a, b) => a + b, 0);
-    if (totalOffer === 0 || totalRequest === 0) return setMessage("Ofrece y pide algo");
+    if (totalOffer === 0 || totalRequest === 0) return fail("Elegí al menos un recurso para ofrecer y uno para pedir.");
 
     const res = await fetch('/api/trade/offer', {
       method: 'POST',
@@ -118,11 +130,12 @@ export default function MercadoPage() {
     });
 
     const data = await res.json();
-    setMessage(res.ok ? "Oferta enviada!" : data.error || "Error");
+    if (res.ok) succeed("Oferta enviada.");
+    else fail(data.error || "No se pudo enviar la oferta.");
     if (res.ok) {
       setSearchName('');
-      setOffer({ lumber: 0, stone: 0, food: 0, gold: 0, money: 0 });
-      setRequest({ lumber: 0, stone: 0, food: 0, gold: 0, money: 0 });
+      setOffer(EMPTY);
+      setRequest(EMPTY);
       fetchPendingOffers();
       fetchResources();
     }
@@ -131,7 +144,8 @@ export default function MercadoPage() {
   const acceptOffer = async (id: string) => {
     const res = await fetch(`/api/trade/offer/${id}/accept`, { method: 'POST' });
     const data = await res.json();
-    setMessage(res.ok ? "Intercambio aceptado!" : data.error || "Error");
+    if (res.ok) succeed("Aceptaste la oferta.");
+    else fail(data.error || "No se pudo aceptar la oferta.");
     if (res.ok) {
       fetchPendingOffers();
       fetchResources();
@@ -141,7 +155,8 @@ export default function MercadoPage() {
   const cancelOffer = async (id: string) => {
     const res = await fetch(`/api/trade/offer/${id}/cancel`, { method: 'POST' });
     const data = await res.json();
-    setMessage(res.ok ? 'Oferta cancelada' : data.error || 'Error');
+    if (res.ok) succeed('Oferta cancelada.');
+    else fail(data.error || 'No se pudo cancelar la oferta.');
     if (res.ok) {
       fetchPendingOffers();
     }
@@ -161,229 +176,130 @@ export default function MercadoPage() {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
+  const owned: ResourceAmounts = Object.fromEntries(resources.map((r) => [r.resource, r.amount]));
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white p-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center gap-6 mb-8">
-          <Image src={BUILDING_SPRITES.mercado} alt="Mercado Global" width={120} height={120} />
-          <div>
-            <h1 className="text-6xl font-bold text-yellow-500">MERCADO GLOBAL</h1>
-            
-          </div>
-        </div>
-
-        <div className="flex gap-8 justify-center mb-10">
-          <button onClick={() => setTab('convert')} className={`px-12 py-5 text-3xl font-bold rounded-xl ${tab === 'convert' ? 'bg-yellow-600' : 'bg-gray-700'}`}>
-            Convertir Recursos
-          </button>
-          <button onClick={() => setTab('trade')} className={`px-12 py-5 text-3xl font-bold rounded-xl ${tab === 'trade' ? 'bg-green-600' : 'bg-gray-700'}`}>
-            Comercio entre Jugadores
-          </button>
-        </div>
-
-        {tab === 'convert' && (
-          <div className="bg-gray-800 rounded-2xl p-10 shadow-2xl">
-            <h2 className="text-4xl mb-8 text-center">Convertir Recursos</h2>
-            <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-              <div>
-                <label htmlFor="from-resource" className="block text-2xl mb-4">De</label>
-                <select
-                  id="from-resource"
-                  value={from}
-                  onChange={e => setFrom(e.target.value)}
-                  className="w-full p-6 text-2xl bg-gray-700 rounded-xl"
-                  aria-label="Recurso de origen"
-                >
-                  {resourceOptions.map(r => (
-                    <option key={r} value={r}>{nombresRecursos[r] || r.charAt(0).toUpperCase() + r.slice(1)}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="to-resource" className="block text-2xl mb-4">A</label>
-                <select
-                  id="to-resource"
-                  value={to}
-                  onChange={e => setTo(e.target.value)}
-                  className="w-full p-6 text-2xl bg-gray-700 rounded-xl"
-                  aria-label="Recurso de destino"
-                >
-                  {resourceOptions.filter(r => r !== from).map(r => (
-                    <option key={r} value={r}>{nombresRecursos[r] || r.charAt(0).toUpperCase() + r.slice(1)}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="amount-input" className="block text-2xl mb-4">Cantidad</label>
-                <input
-                  id="amount-input"
-                  type="number"
-                  value={amount}
-                  onChange={e => setAmount(e.target.value)}
-                  placeholder="100"
-                  className="w-full p-6 text-2xl bg-gray-700 rounded-xl"
-                  aria-label="Cantidad a convertir"
-                />
-              </div>
-            </div>
-
-            {amount && !isNaN(+amount) && (
-              <p className="text-center text-4xl mt-8 text-yellow-400">
-                {amount} {from} → {(parseFloat(amount) * (exchangeRates[from][to] || 0)).toFixed(1)} {to}
-              </p>
-            )}
-
-            <div className="text-center mt-10">
-              <button onClick={handleExchange} className="px-20 py-8 bg-yellow-600 hover:bg-yellow-700 text-4xl font-bold rounded-2xl">
-                CONVERTIR
-              </button>
-            </div>
-          </div>
-        )}
-
-        {tab === 'trade' && (
-          <div className="grid lg:grid-cols-2 gap-10">
-            <div className="bg-gray-800 p-10 rounded-2xl">
-              <h2 className="text-4xl mb-8 text-green-400">Enviar Oferta</h2>
-              <div className="mb-8">
-                <label className="mb-3 flex items-center gap-2 text-lg text-slate-200">
-                  <input type="checkbox" checked={openOrder} onChange={(e) => setOpenOrder(e.target.checked)} />
-                  Crear como orden abierta (cualquiera puede aceptarla)
-                </label>
-                <label htmlFor="player-name" className="block text-2xl mb-4">Nombre del jugador</label>
-                <input
-                  id="player-name"
-                  type="text"
-                  value={searchName}
-                  onChange={e => setSearchName(e.target.value)}
-                  placeholder={openOrder ? "Opcional en orden abierta" : "Nombre exacto"}
-                  disabled={openOrder}
-                  className="w-full p-6 text-2xl bg-gray-700 rounded-xl"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-8">
-                <div>
-                  <h3 className="text-3xl text-yellow-400 mb-6">Ofrezco</h3>
-                  {(['lumber', 'stone', 'food', 'gold', 'money'] as const).map(r => (
-                    <div key={r} className="flex items-center gap-4 mb-4">
-                      <label htmlFor={`offer-${r}`} className="w-32 text-xl">{nombresRecursos[r]}:</label>
-                      <input
-                        id={`offer-${r}`}
-                        type="number"
-                        min="0"
-                        value={offer[r]}
-                        onChange={e => setOffer({...offer, [r]: +e.target.value || 0})}
-                        className="w-40 p-4 text-xl bg-gray-600 rounded"
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div>
-                  <h3 className="text-3xl text-cyan-400 mb-6">Pido</h3>
-                  {(['lumber', 'stone', 'food', 'gold', 'money'] as const).map(r => (
-                    <div key={r} className="flex items-center gap-4 mb-4">
-                      <label htmlFor={`request-${r}`} className="w-32 text-xl">{nombresRecursos[r]}:</label>
-                      <input
-                        id={`request-${r}`}
-                        type="number"
-                        min="0"
-                        value={request[r]}
-                        onChange={e => setRequest({...request, [r]: +e.target.value || 0})}
-                        className="w-40 p-4 text-xl bg-gray-600 rounded"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <button onClick={sendOffer} className="mt-10 w-full py-8 bg-green-600 hover:bg-green-700 text-4xl font-bold rounded-2xl">
-                ENVIAR OFERTA
-              </button>
-            </div>
-
-            <div className="bg-gray-800 p-10 rounded-2xl">
-              <h2 className="text-4xl mb-8 text-yellow-400">Ofertas Pendientes</h2>
-              <div className="mb-4 flex flex-wrap items-center gap-3">
-                <select
-                  aria-label="Filtrar ofertas por recurso"
-                  value={filterResource}
-                  onChange={(e) => setFilterResource(e.target.value)}
-                  className="rounded bg-gray-700 px-3 py-2"
-                >
-                  <option value="all">Todos los recursos</option>
-                  <option value="lumber">Madera</option>
-                  <option value="stone">Piedra</option>
-                  <option value="food">Comida</option>
-                  <option value="gold">Oro</option>
-                  <option value="money">Dinero</option>
-                </select>
-                <select
-                  aria-label="Ordenar ofertas"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as 'recent' | 'distance')}
-                  className="rounded bg-gray-700 px-3 py-2"
-                >
-                  <option value="recent">Mas recientes</option>
-                  <option value="distance">Menor distancia</option>
-                </select>
-              </div>
-              {filteredOffers.length === 0 ? (
-                <p className="text-2xl text-gray-400 text-center py-20">No hay ofertas pendientes</p>
-              ) : (
-                filteredOffers.map(o => (
-                  <div key={o._id} className="bg-gray-700 p-8 rounded-2xl mb-6">
-                    <p className="text-2xl font-bold mb-2">
-                      {o.fromUser?.fullname || 'Jugador'} → {o.toUser?.fullname || 'Orden abierta'}
-                    </p>
-                    <p className="text-sm text-slate-300 mb-2">
-                      Distancia: {o.relativeDistance ?? '-'} · ETA: {o.estimated_arrival_seconds ?? '-'}s · Estado: {o.status}
-                    </p>
-                    <p className="text-xl mb-1">
-                      Ofrece: {Object.entries(o.fromResources).map(([k,v]: any) => v>0 && `${v} ${k}`).filter(Boolean).join(', ')}
-                    </p>
-                    <p className="text-xl mb-4">
-                      Pide: {Object.entries(o.toResources).map(([k,v]: any) => v>0 && `${v} ${k}`).filter(Boolean).join(', ')}
-                    </p>
-                    {(o.toUser?._id?.toString() === session?.user?.id || !o.toUser) && o.fromUser?._id?.toString() !== session?.user?.id && (
-                      <button onClick={() => acceptOffer(o._id)} className="px-12 py-6 bg-green-600 hover:bg-green-700 text-3xl font-bold rounded-xl">
-                        ACEPTAR OFERTA
-                      </button>
-                    )}
-                    {o.fromUser?._id?.toString() === session?.user?.id && o.status === 'pending' && (
-                      <button onClick={() => cancelOffer(o._id)} className="ml-3 px-8 py-6 bg-red-600 hover:bg-red-500 text-xl font-bold rounded-xl">
-                        CANCELAR
-                      </button>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-
-        {message && (
-          <p className={`text-center text-5xl mt-16 font-black transition-all duration-500 animate-pulse
-            ${message.includes("Oferta") || 
-              message.includes("aceptado") || 
-              message.includes("exitoso") || 
-              message.includes("enviada") || 
-              message.includes("+") || 
-              message.startsWith("+")
-              ? "text-green-400 drop-shadow-lg" 
-              : "text-red-400 drop-shadow-lg"}`}>
-            {message}
-          </p>
-        )}
-
-
-        <div className="text-center mt-20">
-          <button onClick={() => window.location.href = "/edificios"} className="px-20 py-10 bg-red-600 hover:bg-red-700 text-5xl font-black rounded-3xl shadow-2xl">
-            VOLVER 
-          </button>
-        </div>
+    <PageShell title="Mercado" image={BUILDING_SPRITES.mercado} back={{ href: '/edificios', label: 'Volver al juego' }}>
+      <div aria-label="Tus recursos" role="group" className="panel-wood mb-5 flex w-fit flex-wrap gap-1.5 !p-1.5">
+        {RESOURCE_KEYS.map((key) => <ResourceBadge key={key} resource={key} amount={owned[key]} />)}
       </div>
-    </div>
+
+      <div className="mb-5 flex flex-wrap gap-2">
+        <MedievalButton aria-pressed={tab === 'convert'} variant={tab === 'convert' ? 'primary' : 'secondary'} onClick={() => changeTab('convert')}>
+          Convertir recursos
+        </MedievalButton>
+        <MedievalButton aria-pressed={tab === 'trade'} variant={tab === 'trade' ? 'primary' : 'secondary'} onClick={() => changeTab('trade')}>
+          Comerciar con jugadores
+        </MedievalButton>
+      </div>
+
+      {message && <div className="mb-5"><Notice type={message.type}>{message.text}</Notice></div>}
+
+      {tab === 'convert' && (
+        <Panel title="Convertir recursos" className="max-w-3xl">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="from-resource" className="mb-1 block text-sm font-bold">Entregás</label>
+              <select id="from-resource" value={from} onChange={(e) => changeFrom(e.target.value as ResourceKey)}>
+                {RESOURCE_KEYS.map((key) => <option key={key} value={key}>{RESOURCE_LABELS[key]}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="to-resource" className="mb-1 block text-sm font-bold">Recibís</label>
+              <select id="to-resource" value={to} onChange={(e) => setTo(e.target.value as ResourceKey)}>
+                {RESOURCE_KEYS.filter((key) => key !== from).map((key) => <option key={key} value={key}>{RESOURCE_LABELS[key]}</option>)}
+              </select>
+            </div>
+            <Field id="amount-input" label="Cantidad" type="number" min={0} placeholder="100" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </div>
+          {Number(amount) > 0 && (
+            <p className="mt-4 text-lg font-bold">
+              {`${decimal(Number(amount))} de ${nameOf(from)} se convierten en ${decimal(Number(amount) * exchangeRates[from][to])} de ${nameOf(to)}`}
+            </p>
+          )}
+          <MedievalButton onClick={handleExchange} className="mt-4 w-full sm:w-auto">Convertir</MedievalButton>
+        </Panel>
+      )}
+
+      {tab === 'trade' && (
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <Panel title="Nueva oferta">
+            <label className="mb-3 flex items-center gap-2">
+              <input type="checkbox" checked={openOrder} onChange={(e) => setOpenOrder(e.target.checked)} />
+              Que la pueda aceptar cualquier jugador
+            </label>
+            {!openOrder && (
+              <Field id="player-name" label="Nombre del jugador" value={searchName} onChange={(e) => setSearchName(e.target.value)} placeholder="Nombre exacto" className="mb-3" />
+            )}
+            <div className="grid grid-cols-2 gap-4">
+              <ResourceInputs id="offer" title="Ofrezco" values={offer} onChange={setOffer} />
+              <ResourceInputs id="request" title="Pido" values={request} onChange={setRequest} />
+            </div>
+            <MedievalButton onClick={sendOffer} className="mt-4 w-full">Enviar oferta</MedievalButton>
+          </Panel>
+
+          <Panel title="Ofertas pendientes">
+            <div className="mb-4 grid grid-cols-2 gap-3">
+              <select aria-label="Filtrar ofertas por recurso" value={filterResource} onChange={(e) => setFilterResource(e.target.value)}>
+                <option value="all">Todos los recursos</option>
+                {RESOURCE_KEYS.map((key) => <option key={key} value={key}>{RESOURCE_LABELS[key]}</option>)}
+              </select>
+              <select aria-label="Ordenar ofertas" value={sortBy} onChange={(e) => setSortBy(e.target.value as 'recent' | 'distance')}>
+                <option value="recent">Más recientes</option>
+                <option value="distance">Más cercanas</option>
+              </select>
+            </div>
+            {filteredOffers.length === 0 ? (
+              <p className="py-8 text-center">{loadingOffers ? 'Buscando ofertas...' : 'No hay ofertas pendientes.'}</p>
+            ) : (
+              <ul className="grid gap-3">
+                {filteredOffers.map((o) => {
+                  const author = o.fromUser?.fullname || 'Jugador';
+                  const isMine = o.fromUser?._id?.toString() === session?.user?.id;
+                  const forMe = !o.toUser || o.toUser._id?.toString() === session?.user?.id;
+                  return (
+                    <li key={o._id} aria-label={`Oferta de ${author}`} className="rounded-md border-2 border-[#b08a55] bg-[#fff8e6]/60 p-3">
+                      <h3 className="break-words font-bold">{author}</h3>
+                      <p className="text-sm">
+                        {o.toUser ? `Para ${o.toUser.fullname}` : 'Para cualquier jugador'}
+                        {!isMine && o.relativeDistance != null && ` · A ${o.relativeDistance} de distancia`}
+                        {o.status === 'in_progress' && ' · En camino'}
+                      </p>
+                      <dl className="my-2 grid grid-cols-[auto_1fr] gap-x-3">
+                        <dt className="font-bold">Ofrece</dt><dd>{describeResources(o.fromResources || {})}</dd>
+                        <dt className="font-bold">Pide</dt><dd>{describeResources(o.toResources || {})}</dd>
+                      </dl>
+                      {forMe && !isMine && o.status === 'pending' && <MedievalButton onClick={() => acceptOffer(o._id)}>Aceptar</MedievalButton>}
+                      {isMine && o.status === 'pending' && <MedievalButton variant="danger" onClick={() => cancelOffer(o._id)}>Cancelar</MedievalButton>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      )}
+    </PageShell>
+  );
+}
+
+function ResourceInputs({ id, title, values, onChange }: {
+  id: string;
+  title: string;
+  values: typeof EMPTY;
+  onChange: (values: typeof EMPTY) => void;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 font-display text-lg font-bold">{title}</legend>
+      <div className="grid gap-2">
+        {RESOURCE_KEYS.map((key) => (
+          <div key={key} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
+            <label htmlFor={`${id}-${key}`}>{RESOURCE_LABELS[key]}</label>
+            <input id={`${id}-${key}`} type="number" min={0} value={values[key]} onChange={(e) => onChange({ ...values, [key]: Number(e.target.value) || 0 })} />
+          </div>
+        ))}
+      </div>
+    </fieldset>
   );
 }

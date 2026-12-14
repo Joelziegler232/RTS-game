@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, missingResources } from './resources';
+import { describeResources, formatAmount, missingResources } from './resources';
 
 describe('formatAmount', () => {
   it('muestra enteros con separador de miles', () => {
@@ -20,5 +20,14 @@ describe('missingResources', () => {
   it('no falta nada si alcanza justo o es gratis', () => {
     expect(missingResources({ lumber: 50 }, { lumber: 50 })).toEqual([]);
     expect(missingResources({}, {})).toEqual([]);
+  });
+});
+
+describe('describeResources', () => {
+  it('nombra en español solo lo que tiene cantidad', () => {
+    expect(describeResources({ gold: 1500, lumber: 20, food: 0 })).toBe('20 madera, 1.500 oro');
+  });
+  it('avisa si no hay nada', () => {
+    expect(describeResources({})).toBe('nada');
   });
 });
