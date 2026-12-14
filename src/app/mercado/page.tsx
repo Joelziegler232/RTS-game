@@ -3,6 +3,7 @@
 import { useSession } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
+import { BUILDING_SPRITES } from '@/app/edificios/utils/sprites';
 
 const nombresRecursos: Record<string, string> = {
   money: "Dinero",
@@ -164,7 +165,7 @@ export default function MercadoPage() {
     <div className="min-h-screen bg-gray-900 text-white p-8">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center gap-6 mb-8">
-          <Image src="/mercado.png" alt="Mercado Global" width={120} height={120} />
+          <Image src={BUILDING_SPRITES.mercado} alt="Mercado Global" width={120} height={120} />
           <div>
             <h1 className="text-6xl font-bold text-yellow-500">MERCADO GLOBAL</h1>
             

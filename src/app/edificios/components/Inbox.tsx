@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/app/edificios/components/ui/card';
 import { Textarea } from '@/app/edificios/components/ui/textarea';
-import { Button } from '@/app/edificios/components/ui/button';
+import { MedievalButton } from '@/components/ui-medieval/MedievalButton';
 import { useSession } from 'next-auth/react';
 import { getMessages, sendMessage } from '../utils/msgServices';
 import Image from 'next/image';
@@ -15,7 +15,7 @@ const MessageItem = ({ sender, senderPicture, content, timestamp, messageType, r
   });
 
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-teal-700/15 bg-white/70 p-3">
+    <div className="flex items-start gap-3 rounded-xl border border-[#b08a55] bg-[#fff8e6]/70 p-3">
       {/* Avatar del remitente */}
       {senderPicture ? (
         <Image
@@ -23,29 +23,29 @@ const MessageItem = ({ sender, senderPicture, content, timestamp, messageType, r
           alt={sender || "Guerrero"}
           width={32}
           height={32}
-          className="rounded-full border-2 border-teal-600/35 object-cover shadow"
+          className="rounded-full border-2 border-gold object-cover shadow"
         />
       ) : (
         // Avatar por defecto si no hay foto
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-teal-600 to-cyan-500 text-xs font-bold text-white">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-wood text-xs font-bold text-gold">
           {sender ? sender[0].toUpperCase() : "?"}
         </div>
       )}
       <div className="flex-1">
         {/* Nombre y hora */}
         <div className="flex items-center gap-2">
-          <span className="font-bold text-teal-900">{sender || "Anonimo"}</span>
-          <span className="text-xs text-slate-500">· {date}</span>
+          <span className="font-bold text-ink">{sender || "Anónimo"}</span>
+          <span className="text-xs text-ink/80">· {date}</span>
         </div>
         {/* Contenido del mensaje */}
-        <p className="mt-1 text-slate-800">{content}</p>
+        <p className="mt-1 break-words">{content}</p>
         {messageType === 'private' && (
-          <p className="mt-1 text-xs font-semibold text-amber-700">Mensaje privado</p>
+          <p className="mt-1 text-xs font-bold text-heraldic">Mensaje privado</p>
         )}
         {Array.isArray(resourceAttachments) && resourceAttachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
             {resourceAttachments.map((r: any, idx: number) => (
-              <span key={`${r.resource}-${idx}`} className="rounded bg-emerald-100 px-2 py-1 text-xs text-emerald-800">
+              <span key={`${r.resource}-${idx}`} className="rounded bg-forest px-2 py-1 text-xs font-bold text-white">
                 {r.resource}: {r.amount}
               </span>
             ))}
@@ -113,10 +113,10 @@ const Inbox = () => {
   };
 
   return (
-    <Card className="mt-3 w-[92vw] max-w-md overflow-hidden rounded-2xl border border-teal-700/25 bg-white/90 shadow-2xl backdrop-blur-md">
+    <Card className="surface-parchment w-[92vw] max-w-md overflow-hidden !rounded-lg border-2 border-gold shadow-2xl">
       {/* Cabecera */}
-      <CardHeader className="border-b border-teal-700/20 bg-gradient-to-r from-teal-700 to-cyan-700 py-3 text-white">
-        <CardTitle className="text-center text-lg font-black tracking-wide">Buzon global</CardTitle>
+      <CardHeader className="border-b-2 border-gold bg-wood py-3 text-gold">
+        <CardTitle className="text-center text-lg font-black tracking-wide">Mensajes</CardTitle>
       </CardHeader>
 
       {/* Área de mensajes con scroll independiente */}
@@ -136,7 +136,7 @@ const Inbox = () => {
         style={{ overscrollBehaviorY: 'contain' }}
       >
         {messages.length === 0 ? (
-          <p className="py-2 text-center italic text-slate-500">No hay mensajes...</p>
+          <p className="py-2 text-center italic">Todavía no hay mensajes.</p>
         ) : (
           messages.map((msg) => (
             <MessageItem key={msg._id} {...msg} />
@@ -145,10 +145,10 @@ const Inbox = () => {
       </CardContent>
 
       {/* Pie para escribir y enviar mensajes */}
-      <CardFooter className="border-t border-teal-700/20 bg-white/75 p-3">
+      <CardFooter className="border-t border-[#b08a55] p-3">
         <div className="w-full space-y-2">
           <div className="flex items-center gap-2">
-            <label className="flex items-center gap-1 text-xs text-slate-700">
+            <label className="flex items-center gap-1 text-sm">
               <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
               Privado
             </label>
@@ -156,8 +156,9 @@ const Inbox = () => {
               <input
                 value={toUsername}
                 onChange={(e) => setToUsername(e.target.value)}
+                aria-label="Destinatario"
                 placeholder="Destinatario"
-                className="h-9 flex-1 rounded border border-teal-700/25 px-2 text-sm"
+                className="h-9 flex-1 rounded border border-[#8a6a43] bg-[#fff8e6] px-2 text-sm text-ink"
               />
             )}
           </div>
@@ -166,7 +167,7 @@ const Inbox = () => {
               aria-label="Recurso a adjuntar"
               value={attachResource}
               onChange={(e) => setAttachResource(e.target.value as any)}
-              className="h-9 rounded border border-teal-700/25 px-2 text-sm"
+              className="h-9 rounded border border-[#8a6a43] bg-[#fff8e6] px-2 text-sm text-ink"
             >
               <option value="gold">Oro</option>
               <option value="food">Comida</option>
@@ -179,21 +180,22 @@ const Inbox = () => {
               min={0}
               value={attachAmount}
               onChange={(e) => setAttachAmount(Number(e.target.value) || 0)}
-              placeholder="Adjuntar"
-              className="h-9 w-24 rounded border border-teal-700/25 px-2 text-sm"
+              aria-label="Cantidad a adjuntar"
+              className="h-9 w-24 rounded border border-[#8a6a43] bg-[#fff8e6] px-2 text-sm text-ink"
             />
           </div>
           <div className="flex gap-2">
             <Textarea
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Escribe tu mensaje..."
-              className="min-h-[42px] resize-none border-teal-700/25 bg-white text-slate-800 placeholder-slate-400"
+              aria-label="Mensaje"
+              placeholder="Escribí tu mensaje..."
+              className="min-h-[42px] resize-none border-[#8a6a43] bg-[#fff8e6] text-ink"
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
             />
-            <Button onClick={handleSend} className="bg-teal-700 px-4 font-bold text-white hover:bg-teal-600">
+            <MedievalButton onClick={handleSend}>
               Enviar
-            </Button>
+            </MedievalButton>
           </div>
         </div>
       </CardFooter>
