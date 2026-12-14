@@ -84,12 +84,12 @@ const LoginPage: React.FC = () => {
 
   return (
     <main className="app-shell flex flex-col items-center justify-center">
-      <h2 className="app-title mb-2 text-center">Iniciar Sesion</h2>
-      <p className="app-subtitle mb-6 text-center">Accede para continuar tu progreso.</p>
+      <h2 className="app-title mb-2 text-center">Iniciar sesión</h2>
+      <p className="app-subtitle mb-6 text-center">Accedé para continuar tu progreso.</p>
       <div className="flex justify-center items-center w-full max-w-md">
         <form onSubmit={handleSubmit} className="app-auth-card app-slide-up flex w-full flex-col items-center justify-center gap-1">
           <div className="w-full mb-4">
-            <label htmlFor="email" className="mb-1 block text-sm font-semibold text-teal-900">Email</label>
+            <label htmlFor="email" className="mb-1 block text-sm font-semibold">Email</label>
             <input
               type="email"
               id="email"
@@ -101,7 +101,7 @@ const LoginPage: React.FC = () => {
             />
           </div>
           <div className="w-full mb-4 relative">
-            <label htmlFor="password" className="mb-1 block text-sm font-semibold text-teal-900">Contrasena</label>
+            <label htmlFor="password" className="mb-1 block text-sm font-semibold">Contraseña</label>
             <input
               type={showPassword ? "text" : "password"}
               id="password"
@@ -114,7 +114,7 @@ const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={togglePasswordVisibility}
-              className="absolute right-2 top-10 rounded-md px-1 text-teal-900 hover:text-amber-700 focus:outline-none"
+              className="absolute right-2 top-10 rounded-md px-1 text-ink hover:text-heraldic"
               aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             >
               <svg
@@ -146,7 +146,7 @@ const LoginPage: React.FC = () => {
             type="submit"
             className="app-btn-primary"
           >
-            Iniciar Sesion
+            Iniciar sesión
           </button>
           {error && <p className="app-error w-full">{error}</p>}
           {success && <p className="app-success w-full">{success}</p>}
@@ -161,14 +161,14 @@ const LoginPage: React.FC = () => {
           )}
         </form>
       </div>
-      <p className="mt-4 text-center text-lg text-teal-950 md:text-xl">
+      <p className="mt-4 text-center text-lg text-parchment md:text-xl">
         ¿No tienes una cuenta?{" "}
         <a href="/register" onClick={handleRegisterClick} className="app-link-inline">
-          Registrarte
+          Registrate
         </a>
       </p>
-      <p className="mt-3 text-center text-lg text-teal-950 md:text-xl">
-        ¿Olvidaste tu contrasena?{" "}
+      <p className="mt-3 text-center text-lg text-parchment md:text-xl">
+        ¿Olvidaste tu contraseña?{" "}
         <a href="/forgot-password" onClick={handleForgotPasswordClick} className="app-link-inline">
           Recuperar contraseña
         </a>
