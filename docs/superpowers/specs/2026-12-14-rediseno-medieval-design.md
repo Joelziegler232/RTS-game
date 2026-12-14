@@ -124,10 +124,28 @@ llamarse "aldeas".
 
 ## Imágenes
 
-- Convertir a WebP, con un máximo de 512 px, y quitar las que no se usan.
-- `cuartel.png` parece provenir de Age of Empires. Hay que confirmar el origen
-  de todas. Las que no sean propias o no tengan licencia se reemplazan antes
-  de publicar, y el README acredita el resto.
+Los dibujos actuales se bajaron de internet sin registrar origen ni licencia,
+y mezclan estilos. Se reemplazan todos: edificios, unidades, terreno, árboles
+y recursos.
+
+Opciones consideradas:
+
+1. **Pack "Medieval RTS" de Kenney (elegido).** Unas 120 piezas en un mismo
+   estilo, con licencia CC0: uso libre, también comercial, sin obligación de
+   dar crédito. Fuente: https://kenney.nl/assets/medieval-rts
+2. Combinar packs isométricos CC0 de distintos autores. Más parecidos a los
+   dibujos actuales, pero volverían a mezclar estilos.
+3. Dibujar todo desde cero. Originales, pero mucho más trabajo.
+
+- Es un estilo caricaturesco, plano y colorido. La madera y el pergamino de la
+  interfaz lo enmarcan, y el verde y el rojo se ajustan para combinar.
+- Lo que el pack no traiga (por ejemplo, el puerto o alguna mina) se arma
+  combinando sus piezas o se dibuja en SVG con el mismo trazo y colores.
+- La portada usa una aldea compuesta con las mismas piezas.
+- Se guardan en un tamaño acorde a como se ven, y se borran las viejas.
+- El README acredita a Kenney aunque no sea obligatorio.
+- Las imágenes viejas siguen en el historial de git. Reescribirlo no entra en
+  este trabajo.
 
 ## Cómo se comprueba
 
@@ -136,15 +154,20 @@ llamarse "aldeas".
   creación, usando una base de datos de prueba.
 - Recorrido en el navegador de cada pantalla, en escritorio y a 375 px.
 - Capturas de antes y después.
-- Nunca se usa la base de datos real para pruebas sin confirmarlo antes.
+- La base de datos de `.env.local` tiene datos que el juego necesita: no se usa
+  para desarrollar ni para probar. Se trabaja con una base local temporal,
+  cargada con datos de ejemplo.
+- `.env.local` no se modifica ni se sube. Se agrega `.env.example`, solo con
+  los nombres de las variables.
 
 ## Etapas
 
-1. Ejecutarlo, capturas de "antes" y componentes comunes.
+1. Ejecutarlo con la base local, capturas de "antes", dibujos nuevos y
+   componentes comunes.
 2. Portada y pantalla de juego.
 3. Mercado, aldeas cercanas, visita, mensajes, perfil y cuentas.
 4. Demo de invitado y correcciones del servidor.
-5. Imágenes y README.
+5. README, y revisión final de peso y capturas.
 
 ## Decisiones tomadas por Claude, para confirmar
 
