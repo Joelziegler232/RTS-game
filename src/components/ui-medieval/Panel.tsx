@@ -11,7 +11,7 @@ interface Props {
 /** Marco de madera con el contenido sobre pergamino. */
 export function Panel({ title, onClose, className = '', children }: Props) {
   return (
-    <section className={`panel-wood ${className}`}>
+    <section className={`panel-wood flex flex-col ${className}`}>
       {(title || onClose) && (
         <header className="flex items-center justify-between gap-3 px-2 pb-2 pt-1">
           <h2 className="text-lg font-bold text-gold sm:text-xl">{title}</h2>
@@ -22,7 +22,7 @@ export function Panel({ title, onClose, className = '', children }: Props) {
           )}
         </header>
       )}
-      <div className="surface-parchment p-4">{children}</div>
+      <div className="surface-parchment flex-1 p-4">{children}</div>
     </section>
   );
 }

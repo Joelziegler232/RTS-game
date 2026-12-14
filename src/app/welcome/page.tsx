@@ -1,10 +1,12 @@
-
 "use client";
-import { useSession, signOut } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { signOut, useSession } from 'next-auth/react';
 import { useEffect } from 'react';
+import { buttonClass, MedievalButton } from '@/components/ui-medieval/MedievalButton';
+import { GAME_NAME } from '@/lib/game';
+import { VillageScene } from '../components/VillageScene';
 
 export default function WelcomePage() {
   const { data: session, status } = useSession();
@@ -17,64 +19,39 @@ export default function WelcomePage() {
     }
   }, [status, router]);
 
-  const handleSignOut = () => {
-    signOut({ callbackUrl: '/login' });
-  };
+  if (status === 'loading') return <p className="app-shell text-center">Cargando...</p>;
+  if (!session) return null;
 
-  if (status === 'loading') {
-    return <p className="text-white text-center">Cargando...</p>;
-  }
-
-  if (!session) {
-    return null; 
-  }
+  const name = session.user?.name || 'Jugador';
 
   return (
-    <main className="app-shell flex flex-col items-center justify-center">
-      <section className="app-auth-card app-slide-up text-center">
-        <h1 className="app-title mb-2">Bienvenido a RTS Game</h1>
-        <p className="app-subtitle mb-6">Gestiona recursos, expande tu base y domina el mapa.</p>
-      <div className="flex flex-col items-center text-center text-teal-950">
-        {/* Foto de perfil */}
-        <div className="mb-4">
+    <main className="relative flex min-h-screen items-center justify-center px-4 py-10">
+      <VillageScene />
+      <div className="panel-wood relative w-full max-w-md !p-3">
+        <div className="surface-parchment px-6 py-8 text-center">
+          <p className="font-display font-bold text-heraldic">{GAME_NAME}</p>
           {session.user?.profilePicture ? (
             <Image
               src={session.user.profilePicture}
               alt="Foto de perfil"
               width={96}
               height={96}
-              className="h-24 w-24 rounded-full border-2 border-teal-700/25 object-cover shadow-lg"
+              className="mx-auto my-4 h-24 w-24 rounded-full border-4 border-gold object-cover"
             />
           ) : (
-            <div className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-teal-700/25 bg-white/60 text-teal-700">
-              Sin imagen
+            <div aria-hidden className="mx-auto my-4 flex h-24 w-24 items-center justify-center rounded-full border-4 border-gold bg-wood font-display text-4xl font-bold text-gold">
+              {name.charAt(0).toUpperCase()}
             </div>
           )}
+          <h1 className="break-words text-2xl font-bold">¡Hola, {name}!</h1>
+          <p className="mt-2 text-lg">Tu aldea te espera.</p>
+          <div className="mt-6 grid gap-3 text-lg">
+            <Link href="/edificios" className={buttonClass('primary')}>Ir a jugar</Link>
+            <Link href="/panel" className={buttonClass('secondary')}>Ver perfil</Link>
+            <MedievalButton variant="danger" onClick={() => signOut({ callbackUrl: '/login' })}>Cerrar sesión</MedievalButton>
+          </div>
         </div>
-        <p className="mb-5 text-2xl">Hola, {session.user?.name || 'Usuario'}!</p>
-        <div className="flex flex-col justify-center gap-3 sm:flex-row">
-          <Link
-            href="/edificios"
-            className="rounded-xl bg-gradient-to-b from-teal-600 to-teal-700 px-4 py-2 text-lg font-semibold text-white shadow-md hover:from-teal-700 hover:to-teal-800"
-          >
-            Ir a jugar
-          </Link>
-          <Link
-            href="/panel"
-            className="rounded-xl bg-gradient-to-b from-amber-500 to-amber-600 px-4 py-2 text-lg font-semibold text-white shadow-md hover:from-amber-600 hover:to-amber-700"
-          >
-            Ver perfil
-          </Link>
-        </div>
-        <button
-          className="app-btn-danger mt-4 text-lg"
-          onClick={handleSignOut}
-        >
-          Cerrar sesión
-        </button>
-        
       </div>
-      </section>
     </main>
   );
 }
