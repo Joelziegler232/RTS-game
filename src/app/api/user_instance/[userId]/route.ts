@@ -7,8 +7,10 @@ import { structuresForBackend } from '@/app/edificios/utils/StructuresData';
 import { v4 as uuidv4 } from 'uuid';
 import { getToken } from 'next-auth/jwt';
 import { spendResources } from '@/app/libs/resources';
+import { isAmount, isResource } from '@/app/libs/players';
 import { RESOURCE_LABELS, type ResourceKey } from '@/lib/resources';
 
+const namesOf = (keys: string[]) => keys.map((key) => RESOURCE_LABELS[key as ResourceKey].toLowerCase()).join(', ');
 
 // ============================================================
 // GET → Obtiene la instancia completa del jugador
@@ -128,6 +130,21 @@ export async function PATCH(
     const update: any = {};
     const arrayFilters: any[] = [];
 
+    // 0) RECURSOS PRODUCIDOS: van primero para que los costos se descuenten de lo actual
+    if (body.resources) {
+      const sent = body.resources;
+      if (!Array.isArray(sent) || !sent.every((r: any) => isResource(r?.resource) && isAmount(r.amount))) {
+        return NextResponse.json({ error: 'Recursos inválidos' }, { status: 400 });
+      }
+      const { resources: current } = spendResources(instance.resources || [], {});
+      for (const { resource, amount } of sent) {
+        const found = current.find((r) => r.resource === resource);
+        if (found) found.amount = amount;
+      }
+      instance.resources = current as any;
+      update.$set = { resources: current };
+    }
+
     // 1) CONSTRUIR EDIFICIOSSS 5
     if (body.building) { // recibe el patch de edificiosss
       const structure = structuresForBackend.find((s) => s.type === body.building.type);
@@ -138,7 +155,10 @@ export async function PATCH(
         return NextResponse.json({ error: 'Ya existe un ayuntamiento' }, { status: 400 });
 
       // Descontar recursos del costo 7
-      const { resources: newResources } = spendResources(instance.resources || [], structure.cost);
+      const { resources: newResources, missing } = spendResources(instance.resources || [], structure.cost);
+      if (missing.length > 0) {
+        return NextResponse.json({ error: `No te alcanza para construir. Falta: ${namesOf(missing)}.` }, { status: 400 });
+      }
       update.$set = { ...(update.$set || {}), resources: newResources };
       instance.resources = newResources;
 
@@ -152,16 +172,6 @@ export async function PATCH(
         update.$set = { ...(update.$set || {}), 'population.maxPopulation': newMaxPop };
         if (instance.population) instance.population.maxPopulation = newMaxPop;
       }
-    }
-
-    // 2) ACTUALIZAR RECURSOS MANUALMENTE
-    if (body.resources) {
-      const newResources = [...instance.resources];
-      for (const r of body.resources) {
-        const found = newResources.find((x) => x.resource === r.resource);
-        if (found) found.amount = Number(r.amount);
-      }
-      update.$set = { ...update.$set, resources: newResources };
     }
 
     // 3) CREAR UNIDADES (aldeanos, unidadesss)
@@ -240,8 +250,7 @@ export async function PATCH(
       const upgradeCost = { money: 200, stone: 40, lumber: 60 };
       const { resources: workingResources, missing } = spendResources(instance.resources || [], upgradeCost);
       if (missing.length > 0) {
-        const names = missing.map((key) => RESOURCE_LABELS[key as ResourceKey].toLowerCase()).join(', ');
-        return NextResponse.json({ error: `No te alcanza para mejorar. Falta: ${names}.` }, { status: 400 });
+        return NextResponse.json({ error: `No te alcanza para mejorar. Falta: ${namesOf(missing)}.` }, { status: 400 });
       }
 
       const nextCapacity = Math.min((building.maxCapacity || 200) + 150, 2000);

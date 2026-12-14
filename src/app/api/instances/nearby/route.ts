@@ -3,6 +3,7 @@ import { connect } from "@/app/libs/mongodb";
 import UserInstance from "@/app/models/instance";
 import User from "@/app/models/user";
 import { getToken } from "next-auth/jwt";
+import { kindOf, reachableBy } from "@/app/libs/players";
 
 /**
  * GET /api/instances/nearby
@@ -45,6 +46,7 @@ export async function GET(request: NextRequest) {
     // Buscar instancias dentro del bounding box
     const nearbyInstances = await UserInstance.find({
       userId: { $ne: userId },
+      kind: reachableBy(kindOf(playerInstance)),
       "location.x": { $gte: minX, $lte: maxX },
       "location.y": { $gte: minY, $lte: maxY },
     }).lean();

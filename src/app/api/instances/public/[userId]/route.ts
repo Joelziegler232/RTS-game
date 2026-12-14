@@ -3,6 +3,7 @@ import { connect } from "@/app/libs/mongodb";
 import UserInstance from "@/app/models/instance";
 import User from "@/app/models/user";
 import { getToken } from "next-auth/jwt";
+import { canReach, kindOf } from "@/app/libs/players";
 
 export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
   try {
@@ -13,7 +14,8 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
       return NextResponse.json({ error: "No autenticado" }, { status: 401 });
     }
 
-    const [instanceRaw, ownerRaw] = await Promise.all([
+    const [viewer, instanceRaw, ownerRaw] = await Promise.all([
+      User.findById(token.sub).select("kind"),
       UserInstance.findOne({ userId: params.userId }).lean(),
       User.findById(params.userId).select("fullname profilePicture level").lean(),
     ]);
@@ -21,7 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
     const instance: any = instanceRaw;
     const owner: any = ownerRaw;
 
-    if (!instance || !owner) {
+    if (!viewer || !instance || !owner || !canReach(kindOf(viewer), kindOf(instance))) {
       return NextResponse.json({ error: "Aldea no encontrada" }, { status: 404 });
     }
 

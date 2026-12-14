@@ -3,6 +3,7 @@ import { connect } from "@/app/libs/mongodb";
 import TradeOffer from "@/app/models/tradeOffer";
 import UserInstance from "@/app/models/instance";
 import { getToken } from "next-auth/jwt";
+import { kindOf, reachableBy } from "@/app/libs/players";
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
     $or: [
       { fromUser: token.sub },
       { toUser: token.sub },
-      { toUser: null, fromUser: { $ne: token.sub } },
+      { toUser: null, fromUser: { $ne: token.sub }, fromKind: reachableBy(kindOf(myInstance)) },
     ],
   })
     .populate('fromUser', 'fullname profilePicture')  

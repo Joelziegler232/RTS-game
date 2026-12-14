@@ -125,8 +125,14 @@ export default function ProfilePage() {
             {(session.user.name || 'J').charAt(0).toUpperCase()}
           </div>
         )}
-        <p className="mt-2 break-words">{session.user.email}</p>
+        <p className="mt-2 break-words">{session.user.isGuest ? session.user.name : session.user.email}</p>
       </div>
+      {session.user.isGuest ? (
+        <div className="mt-5 grid gap-4 text-center">
+          <p>Estás en la demo. Tu aldea se borra a las 24 horas.</p>
+          <Link href="/register" className={buttonClass('primary')}>Crear cuenta</Link>
+        </div>
+      ) : (
       <form onSubmit={handleSubmit} className="mt-5 grid gap-4">
         <Field id="name" label="Nombre de jugador" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} required />
         <Field id="profilePicture" label="Foto de perfil" type="file" accept="image/*" onChange={handleFileChange} />
@@ -137,6 +143,7 @@ export default function ProfilePage() {
           <MedievalButton variant="secondary" onClick={handleDeleteProfilePicture}>Quitar foto</MedievalButton>
         )}
       </form>
+      )}
       <div className="mt-6 grid gap-3 border-t border-[#b08a55] pt-5 sm:grid-cols-2">
         <Link href="/welcome" className={buttonClass('secondary')}>Volver</Link>
         <MedievalButton variant="danger" onClick={() => signOut({ callbackUrl: '/login' })}>Cerrar sesión</MedievalButton>

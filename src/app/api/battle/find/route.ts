@@ -3,6 +3,7 @@ import { connect } from "@/app/libs/mongodb";
 import UserInstance from "@/app/models/instance";
 import User from "@/app/models/user";
 import { getToken } from "next-auth/jwt";
+import { kindOf, reachableBy } from "@/app/libs/players";
 
 const ELO_RANGE = 300;
 
@@ -46,7 +47,8 @@ if (lastEnemyId) {
 }
 
 const query: any = {
-  userId: { $nin: excludeIds },   
+  userId: { $nin: excludeIds },
+  kind: reachableBy(kindOf(player)),
   "population.soldiers": { $gt: 0 },
   elo: {
     $gte: playerElo - ELO_RANGE,

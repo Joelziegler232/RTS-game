@@ -4,6 +4,7 @@ import { useSession } from 'next-auth/react';
 import { buttonClass } from '@/components/ui-medieval/MedievalButton';
 import { Panel } from '@/components/ui-medieval/Panel';
 import { GAME_NAME, GAME_TAGLINE, REPOSITORY_URL } from '@/lib/game';
+import { DemoButton } from './components/DemoButton';
 import { VillageScene } from './components/VillageScene';
 import { BUILDING_SPRITES } from './edificios/utils/sprites';
 
@@ -30,11 +31,12 @@ export default function Home() {
               )}
               {status === 'unauthenticated' && (
                 <>
-                  <Link href="/register" className={buttonClass('primary')}>Crear cuenta</Link>
+                  <DemoButton />
                   <Link href="/login" className={buttonClass('secondary')}>Iniciar sesión</Link>
                 </>
               )}
             </div>
+            {status === 'unauthenticated' && <p className="mt-3">La demo no pide datos y se borra sola a las 24 horas.</p>}
           </div>
         </div>
       </section>

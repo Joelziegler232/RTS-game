@@ -4,6 +4,9 @@ import Message from '@/app/models/messageModel';
 import User from '@/app/models/user';
 import UserInstance from '@/app/models/instance';
 import { getToken } from 'next-auth/jwt';
+import { exactName, isAmount, isResource, kindOf, reachableBy } from '@/app/libs/players';
+import { SAMPLE_MESSAGES } from '@/app/libs/guests';
+import { RESOURCE_LABELS } from '@/lib/resources';
 
 /**
  * GET /api/messages
@@ -14,26 +17,19 @@ export const GET = async (req: NextRequest) => {
     await connect();
 
     const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    const userId = token?.sub;
-
-    // Obtener el ID de ObjectId del usuario
-    let userObjectId = null;
-    if (userId) {
-      const user = await User.findById(userId);
-      userObjectId = user?._id;
+    const user = token?.sub ? await User.findById(token.sub) : null;
+    if (!user) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    if (kindOf(user) === 'guest') {
+      return NextResponse.json(SAMPLE_MESSAGES.map((message) => ({ ...message, timestamp: user.createdAt })));
     }
 
     // Mensajes globales + privados para el usuario actual
-    const query: any = {
+    const query = {
       $or: [
-        { messageType: 'global', toUserId: null }, // Mensajes globales
+        { messageType: 'global', toUserId: null },
+        { messageType: 'private', toUserId: user._id },
       ],
     };
-
-    if (userObjectId) {
-      // Agregar mensajes privados dirigidos a este usuario
-      query.$or.push({ messageType: 'private', toUserId: userObjectId });
-    }
 
     const messages = await Message.find(query)
       .sort({ createdAt: 1 })
@@ -78,36 +74,50 @@ export const POST = async (req: NextRequest) => {
     const { content, toUsername, resourceAttachments, messageType = 'global' } = await req.json();
 
     const sender = await User.findById(token.sub);
-    if (!sender) throw new Error('Usuario no encontrado');
+    if (!sender) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    if (kindOf(sender) === 'guest') {
+      return NextResponse.json({ error: 'En la demo podés leer mensajes, pero no enviarlos.' }, { status: 403 });
+    }
+    if (typeof content !== 'string' || !content.trim() || content.length > 1000) {
+      return NextResponse.json({ error: 'Escribí un mensaje de hasta 1000 caracteres.' }, { status: 400 });
+    }
+    const attachments = resourceAttachments ?? [];
+    if (!Array.isArray(attachments) || !attachments.every((a: any) => isResource(a?.resource) && isAmount(a.amount))) {
+      return NextResponse.json({ error: 'Los recursos adjuntos no son válidos.' }, { status: 400 });
+    }
+    if (messageType === 'private' && !String(toUsername ?? '').trim()) {
+      return NextResponse.json({ error: 'Escribí el nombre del destinatario.' }, { status: 400 });
+    }
 
     let toUserId = null;
 
     // Si es mensaje privado, buscar destinatario
-    if (messageType === 'private' && toUsername) {
+    if (messageType === 'private') {
       const recipient = await User.findOne({
-        fullname: { $regex: `^${toUsername.trim()}$`, $options: 'i' },
+        fullname: exactName(toUsername),
+        kind: reachableBy('player'),
       });
       if (!recipient) {
         return NextResponse.json(
-          { error: 'Usuario destinatario no encontrado' },
+          { error: 'No encontramos a ese jugador.' },
           { status: 404 }
         );
       }
       toUserId = recipient._id;
 
       // Si hay adjuntos, se transfieren al enviar el mensaje privado.
-      if (Array.isArray(resourceAttachments) && resourceAttachments.length > 0) {
+      if (attachments.length > 0) {
         const [senderInstance, recipientInstance] = await Promise.all([
           UserInstance.findOne({ userId: sender._id }),
           UserInstance.findOne({ userId: recipient._id }),
         ]);
 
         if (!senderInstance || !recipientInstance) {
-          return NextResponse.json({ error: 'Instancia de usuario no encontrada' }, { status: 404 });
+          return NextResponse.json({ error: 'Aldea no encontrada' }, { status: 404 });
         }
 
-        for (const item of resourceAttachments) {
-          const resName = item.resource;
+        for (const item of attachments) {
+          const resName = item.resource as keyof typeof RESOURCE_LABELS;
           const amount = Number(item.amount || 0);
           if (!resName || amount <= 0) continue;
 
@@ -116,7 +126,7 @@ export const POST = async (req: NextRequest) => {
 
           if (!senderRes || senderRes.amount < amount) {
             return NextResponse.json(
-              { error: `No tienes suficiente ${resName} para adjuntar` },
+              { error: `No te alcanza para adjuntar: te falta ${RESOURCE_LABELS[resName].toLowerCase()}.` },
               { status: 400 }
             );
           }
@@ -139,7 +149,7 @@ export const POST = async (req: NextRequest) => {
       senderPicture: sender.profilePicture,
       toUserId,
       content,
-      resourceAttachments: resourceAttachments || [],
+      resourceAttachments: attachments,
       messageType,
       isRead: false,
     });

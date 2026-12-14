@@ -44,7 +44,8 @@ export const sendMessage = async (
   });
 
   if (!response.ok) {
-    throw new Error('Error al enviar mensaje');
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error || 'No se pudo enviar el mensaje.');
   }
 
   return response.json();
